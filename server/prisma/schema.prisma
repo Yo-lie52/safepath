@@ -1,0 +1,86 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+ 
+}
+
+enum Role {
+  WALKER
+  SHADOW
+  ADMIN
+}
+
+enum SessionStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  FLAGGED
+}
+
+model User {
+  id          String    @id @default(uuid())
+  fullName    String
+  email       String    @unique
+  password    String
+  role        Role      @default(WALKER)
+  communityId String?
+  verified    Boolean   @default(false)
+  trustScore  Float     @default(5.0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  walkerSessions  Session[]    @relation("WalkerSessions")
+  shadowSessions  Session[]    @relation("ShadowSessions")
+  givenRatings    TrustScore[] @relation("RaterScores")
+  receivedRatings TrustScore[] @relation("RatedScores")
+}
+
+model Session {
+  id           String        @id @default(uuid())
+  walkerId     String
+  shadowId     String?
+  status       SessionStatus @default(PENDING)
+  plannedRoute Json?
+  startedAt    DateTime?
+  endedAt      DateTime?
+  createdAt    DateTime      @default(now())
+
+  walker       User          @relation("WalkerSessions", fields: [walkerId], references: [id])
+  shadow       User?         @relation("ShadowSessions", fields: [shadowId], references: [id])
+  locationLogs LocationLog[]
+  trustScore   TrustScore?
+}
+
+model LocationLog {
+  id         String   @id @default(uuid())
+  sessionId  String
+  latitude   Float
+  longitude  Float
+  accuracy   Float?
+  recordedAt DateTime @default(now())
+
+  session    Session  @relation(fields: [sessionId], references: [id])
+}
+
+model TrustScore {
+  id        String   @id @default(uuid())
+  sessionId String   @unique
+  raterId   String
+  ratedId   String
+  score     Int
+  feedback  String?
+  ratedAt   DateTime @default(now())
+
+  session   Session  @relation(fields: [sessionId], references: [id])
+  rater     User     @relation("RaterScores", fields: [raterId], references: [id])
+  rated     User     @relation("RatedScores", fields: [ratedId], references: [id])
+}

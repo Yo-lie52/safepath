@@ -1,0 +1,45 @@
+import { Controller, Post, Get, Patch, Param, Body, UseGuards, Request } from '@nestjs/common'
+import { SessionsService } from './sessions.service'
+import { JwtAuthGuard } from '../auth/jwt-auth.guard'
+
+@UseGuards(JwtAuthGuard)
+@Controller('sessions')
+export class SessionsController {
+  constructor(private sessions: SessionsService) {}
+
+  // Walker creates a session
+  @Post()
+  create(@Request() req, @Body() body: { plannedRoute?: object }) {
+    return this.sessions.createSession(req.user.id, body.plannedRoute)
+  }
+
+  // Browse pending sessions (Shadow)
+  @Get('pending')
+  getPending() {
+    return this.sessions.getPendingSessions()
+  }
+
+  // Get user's own sessions
+  @Get('mine')
+  getMine(@Request() req) {
+    return this.sessions.getUserSessions(req.user.id)
+  }
+
+  // Get single session
+  @Get(':id')
+  getOne(@Param('id') id: string) {
+    return this.sessions.getSession(id)
+  }
+
+  // Shadow accepts session
+  @Patch(':id/accept')
+  accept(@Param('id') id: string, @Request() req) {
+    return this.sessions.acceptSession(id, req.user.id)
+  }
+
+  // End session
+  @Patch(':id/end')
+  end(@Param('id') id: string, @Request() req) {
+    return this.sessions.endSession(id, req.user.id)
+  }
+}
