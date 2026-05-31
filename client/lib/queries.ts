@@ -76,3 +76,24 @@ export const useEndSession = () => {
     },
   })
 }
+
+export const useRateShadow = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      score,
+      feedback,
+    }: {
+      sessionId: string
+      score: number
+      feedback?: string
+    }) => {
+      const res = await api.post(`/sessions/${sessionId}/rate-shadow`, { score, feedback })
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    },
+  })
+}

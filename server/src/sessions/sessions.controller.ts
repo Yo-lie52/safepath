@@ -42,4 +42,14 @@ export class SessionsController {
   end(@Param('id') id: string, @Request() req) {
     return this.sessions.endSession(id, req.user.id)
   }
+
+  // Walker rates Shadow after session
+  @Post(':id/rate-shadow')
+  rateShadow(
+    @Param('id') id: string,
+    @Request() req,
+    @Body() body: { score: number; feedback?: string },
+  ) {
+    return this.sessions.rateShadow(id, req.user.id, body)
+  }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
@@ -65,6 +65,60 @@ export class SessionsService {
       where: { id: sessionId },
       data: { status: 'COMPLETED', endedAt: new Date() },
     })
+  }
+
+  // Walker rates the Shadow and the Shadow's rolling trust score is recalculated
+  async rateShadow(
+    sessionId: string,
+    walkerId: string,
+    dto: { score: number; feedback?: string },
+  ) {
+    const score = Number(dto.score)
+    if (!Number.isInteger(score) || score < 1 || score > 10) {
+      throw new BadRequestException('Score must be an integer between 1 and 10')
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId },
+      include: { trustScore: true },
+    })
+    if (!session) throw new NotFoundException('Session not found')
+    if (session.walkerId !== walkerId) {
+      throw new ForbiddenException('Only the walker can rate the shadow')
+    }
+    if (!session.shadowId) {
+      throw new BadRequestException('Session has no shadow to rate')
+    }
+    if (session.status !== 'COMPLETED') {
+      throw new BadRequestException('Session must be completed before rating')
+    }
+    if (session.trustScore) {
+      throw new ForbiddenException('This session has already been rated')
+    }
+
+    const rating = await this.prisma.trustScore.create({
+      data: {
+        sessionId,
+        raterId: walkerId,
+        ratedId: session.shadowId,
+        score,
+        feedback: dto.feedback,
+      },
+    })
+
+    const aggregate = await this.prisma.trustScore.aggregate({
+      where: { ratedId: session.shadowId },
+      _avg: { score: true },
+    })
+
+    const trustScore = Number((aggregate._avg.score ?? 5).toFixed(2))
+    const shadow = await this.prisma.user.update({
+      where: { id: session.shadowId },
+      data: { trustScore },
+      select: { id: true, fullName: true, trustScore: true },
+    })
+
+    return { rating, shadow }
   }
 
   // Get a single session

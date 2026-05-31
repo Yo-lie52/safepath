@@ -35,7 +35,7 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
     })
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors',
+      attribution: 'OpenStreetMap',
     }).addTo(mapRef.current)
 
     return () => {
@@ -58,10 +58,10 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
         className: '',
         html: `<div style="
           width: 16px; height: 16px;
-          background: #10b981;
+          background: #67e8f9;
           border: 3px solid white;
           border-radius: 50%;
-          box-shadow: 0 0 0 3px rgba(16,185,129,0.3);
+          box-shadow: 0 0 0 3px rgba(103,232,249,0.25);
         "></div>`,
         iconSize: [16, 16],
         iconAnchor: [8, 8],
@@ -75,7 +75,7 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
       polylineRef.current.setLatLngs(points)
     } else if (points.length > 1) {
       polylineRef.current = L.polyline(points, {
-        color: '#10b981',
+        color: '#06b6d4',
         weight: 3,
         opacity: 0.7,
       }).addTo(mapRef.current)
@@ -87,14 +87,30 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
 
   if (!liveLocation) {
     return (
-      <div className="h-full flex items-center justify-center bg-gray-800">
+      <div className="h-full flex items-center justify-center bg-slate-950">
         <div className="text-center">
-          <div className="text-3xl mb-2">📍</div>
-          <p className="text-gray-400 text-sm">Waiting for Walker's location...</p>
+          <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-cyan-300/40 bg-cyan-300/10 animate-pulse" />
+          <p className="text-slate-400 text-sm">Waiting for Walker location...</p>
         </div>
       </div>
     )
   }
 
-  return <div ref={containerRef} className="h-full w-full" />
+  return (
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full" />
+      <div className="absolute bottom-4 left-4 right-4 z-[500] rounded-md border border-slate-700/60 bg-slate-950/90 px-4 py-3 backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-cyan-300 animate-pulse" />
+            <span className="text-sm font-semibold text-white">Live map shadow view</span>
+          </div>
+          <span className="text-xs text-slate-400">
+            {new Date(liveLocation.timestamp).toLocaleTimeString()}
+            {liveLocation.accuracy ? ` - ${Math.round(liveLocation.accuracy)}m GPS` : ''}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
 }

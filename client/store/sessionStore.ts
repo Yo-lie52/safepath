@@ -21,10 +21,12 @@ interface Session {
 }
 
 interface AnomalyAlert {
-  type: 'ROUTE_DEVIATION' | 'PROLONGED_STOP'
+  type: 'ROUTE_DEVIATION' | 'PROLONGED_STOP' | 'SIGNAL_LOSS' | 'LOW_BATTERY' | 'SOS_TRIGGER' | 'ATTENTION_PING'
   message: string
   timestamp: string
   deviation?: number
+  batteryLevel?: number
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
 }
 
 interface SessionState {

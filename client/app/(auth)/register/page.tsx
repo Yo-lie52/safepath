@@ -27,92 +27,98 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 mb-4">
-            <span className="text-3xl">🛡️</span>
+    <main className="min-h-screen bg-[#080b10] text-slate-50 grid lg:grid-cols-[0.95fr_1.05fr]">
+      <section className="flex items-center justify-center px-5 py-10">
+        <div className="w-full max-w-md">
+          <div className="mb-8">
+            <div className="flex items-center gap-3 mb-10">
+              <div className="h-9 w-9 rounded-md border border-cyan-300/30 bg-cyan-300/10 flex items-center justify-center text-xs font-semibold text-cyan-200">
+                SP
+              </div>
+              <span className="text-sm font-semibold tracking-[0.18em] uppercase">SafePath</span>
+            </div>
+            <p className="text-xs font-semibold tracking-[0.18em] uppercase text-cyan-200 mb-3">
+              Join the network
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
+            <p className="text-sm text-slate-400 mt-2">
+              Choose how you will participate in monitored journeys.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-white">SafePath</h1>
-          <p className="text-gray-400 text-sm mt-1">Join your community safety network</p>
-        </div>
-
-        {/* Card */}
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
-          <h2 className="text-lg font-semibold text-white mb-6">Create your account</h2>
 
           {error && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg px-4 py-3 mb-5">
-              {error}
-              <button onClick={clearError} className="float-right text-red-300 hover:text-red-100">✕</button>
+            <div className="mb-5 rounded-md border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200 flex items-start justify-between gap-3">
+              <span>{error}</span>
+              <button onClick={clearError} className="text-red-200/70 hover:text-red-100">
+                Close
+              </button>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Full name</label>
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-400 mb-2">Full name</span>
               <input
                 type="text"
                 required
                 value={form.fullName}
                 onChange={e => setForm({ ...form, fullName: e.target.value })}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                placeholder="John Doe"
+                className="w-full rounded-md bg-slate-950 border border-slate-800 px-4 py-3 text-sm text-white placeholder-slate-600 outline-none focus:border-cyan-300/70 focus:ring-2 focus:ring-cyan-300/10 transition-colors"
+                placeholder="Your full name"
               />
-            </div>
+            </label>
 
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Email</label>
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-400 mb-2">Email</span>
               <input
                 type="email"
                 required
                 value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full rounded-md bg-slate-950 border border-slate-800 px-4 py-3 text-sm text-white placeholder-slate-600 outline-none focus:border-cyan-300/70 focus:ring-2 focus:ring-cyan-300/10 transition-colors"
                 placeholder="you@example.com"
               />
-            </div>
+            </label>
 
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Password</label>
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-400 mb-2">Password</span>
               <input
                 type="password"
                 required
                 minLength={6}
                 value={form.password}
                 onChange={e => setForm({ ...form, password: e.target.value })}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                placeholder="••••••••"
+                className="w-full rounded-md bg-slate-950 border border-slate-800 px-4 py-3 text-sm text-white placeholder-slate-600 outline-none focus:border-cyan-300/70 focus:ring-2 focus:ring-cyan-300/10 transition-colors"
+                placeholder="Create a password"
               />
-            </div>
+            </label>
 
-            {/* Role selector */}
             <div>
-              <label className="block text-sm text-gray-400 mb-2">I want to</label>
+              <span className="block text-xs font-medium text-slate-400 mb-2">Role</span>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setForm({ ...form, role: 'WALKER' })}
-                  className={`p-3 rounded-lg border text-sm font-medium transition-colors ${
+                  className={`rounded-md border p-4 text-left transition-colors ${
                     form.role === 'WALKER'
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400'
-                      : 'border-gray-700 bg-gray-800 text-gray-400 hover:border-gray-600'
+                      ? 'border-cyan-300/70 bg-cyan-300/10 text-cyan-100'
+                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600'
                   }`}
                 >
-                  🚶 Walk safely
+                  <span className="block text-sm font-semibold">Walker</span>
+                  <span className="block text-xs mt-1 text-slate-500">Request monitoring</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setForm({ ...form, role: 'SHADOW' })}
-                  className={`p-3 rounded-lg border text-sm font-medium transition-colors ${
+                  className={`rounded-md border p-4 text-left transition-colors ${
                     form.role === 'SHADOW'
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400'
-                      : 'border-gray-700 bg-gray-800 text-gray-400 hover:border-gray-600'
+                      ? 'border-cyan-300/70 bg-cyan-300/10 text-cyan-100'
+                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600'
                   }`}
                 >
-                  👁️ Monitor others
+                  <span className="block text-sm font-semibold">Shadow</span>
+                  <span className="block text-xs mt-1 text-slate-500">Monitor journeys</span>
                 </button>
               </div>
             </div>
@@ -120,20 +126,43 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-emerald-500/50 text-white font-medium rounded-lg py-2.5 text-sm transition-colors mt-2"
+              className="w-full rounded-md bg-cyan-300 hover:bg-cyan-200 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-semibold py-3 text-sm transition-colors"
             >
               {isLoading ? 'Creating account...' : 'Create account'}
             </button>
           </form>
 
-          <p className="text-center text-sm text-gray-500 mt-6">
-            Already have an account?{' '}
-            <Link href="/login" className="text-emerald-400 hover:text-emerald-300">
+          <p className="text-sm text-slate-500 mt-6">
+            Already registered?{' '}
+            <Link href="/login" className="text-cyan-200 hover:text-cyan-100 font-medium">
               Sign in
             </Link>
           </p>
         </div>
-      </div>
-    </div>
+      </section>
+
+      <section className="hidden lg:flex flex-col justify-between border-l border-slate-800/80 px-12 py-10 bg-[linear-gradient(135deg,#0d1320_0%,#07131b_56%,#080b10_100%)]">
+        <div />
+        <div className="max-w-xl">
+          <p className="text-xs font-semibold tracking-[0.22em] uppercase text-cyan-200 mb-5">
+            Trust minimized by design
+          </p>
+          <h2 className="text-5xl font-semibold tracking-tight leading-tight">
+            Safer walks without exposing final destinations.
+          </h2>
+          <p className="mt-6 text-slate-400 leading-7">
+            SafePath combines verified community matching, live route monitoring,
+            anomaly detection, and post-session scoring.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 max-w-xl">
+          {['Secure handshake', 'Route deviation alerts', 'Signal loss alerts', 'Observer rating'].map((item) => (
+            <div key={item} className="rounded-md border border-slate-800 bg-slate-950/40 px-4 py-3">
+              <p className="text-xs text-slate-400">{item}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </main>
   )
 }

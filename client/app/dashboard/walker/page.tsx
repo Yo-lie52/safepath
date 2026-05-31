@@ -1,95 +1,181 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useAuthStore } from '@/store/authStore'
 import { useSessionStore } from '@/store/sessionStore'
-import { useCreateSession, useSession, useEndSession } from '@/lib/queries'
+import { useCreateSession, useSession, useEndSession, useRateShadow } from '@/lib/queries'
 import { connectSocket, disconnectSocket } from '@/lib/socket'
+import dynamic from 'next/dynamic'
+
+const RouteMap = dynamic(() => import('@/components/RouteMap'), { ssr: false })
+
+interface RouteLocation {
+  name: string
+  lat: number
+  lng: number
+}
+
+interface BatteryManager extends EventTarget {
+  level: number
+}
+
+interface DashboardSession {
+  id: string
+  status: 'PENDING' | 'ACTIVE' | 'COMPLETED' | 'FLAGGED'
+  plannedRoute?: {
+    start: string
+    end: string
+    startLat?: number
+    startLng?: number
+    endLat?: number
+    endLng?: number
+  }
+  shadow?: { id: string; fullName: string } | null
+}
 
 export default function WalkerDashboard() {
-  const router = useRouter()
   const { user, logout } = useAuthStore()
-  const {
-    alerts,
-    addAlert,
-    setLiveLocation,
-    clearAlerts,
-  } = useSessionStore()
+  const { alerts, addAlert, setLiveLocation, clearAlerts } = useSessionStore()
 
   const [sessionId, setSessionId] = useState<string | null>(null)
-  const [watchId, setWatchId] = useState<number | null>(null)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [masked, setMasked] = useState(false)
   const [shadowActive, setShadowActive] = useState(false)
-  const [route, setRoute] = useState({ start: '', end: '' })
+  const [completedSession, setCompletedSession] = useState<DashboardSession | null>(null)
+  const [ratingScore, setRatingScore] = useState(5)
+  const [ratingFeedback, setRatingFeedback] = useState('')
+  const [lastShadowPing, setLastShadowPing] = useState<string | null>(null)
+  const [sosSent, setSosSent] = useState(false)
+  const [route, setRoute] = useState<{
+    start: RouteLocation | null
+    destination: RouteLocation | null
+  }>({ start: null, destination: null })
+  const batteryLevelRef = useRef<number | undefined>(undefined)
+  const socketRef = useRef<ReturnType<typeof connectSocket> | null>(null)
+  const lastLocationRef = useRef<{ latitude: number; longitude: number } | null>(null)
+  const watchIdRef = useRef<number | null>(null)
 
-  const { data: currentSession } = useSession(sessionId)
+  const { data: currentSession } = useSession(sessionId) as { data: DashboardSession | undefined }
   const createSession = useCreateSession()
   const endSession = useEndSession()
+  const rateShadow = useRateShadow()
 
-  // Connect socket when ACTIVE
+  const stopGps = useCallback(() => {
+    if (watchIdRef.current === null) return
+    navigator.geolocation.clearWatch(watchIdRef.current)
+    watchIdRef.current = null
+  }, [])
+
+  const handleRouteChange = useCallback((nextRoute: {
+    start: RouteLocation | null
+    destination: RouteLocation | null
+  }) => {
+    setRoute(nextRoute)
+  }, [])
+
   useEffect(() => {
-    if (currentSession?.status === 'ACTIVE') {
-      const socket = connectSocket()
-      socket.emit('join_session', { sessionId: currentSession.id })
-      socket.on('shadow_active', () => setShadowActive(true))
-      socket.on('session_masked', () => {
-        setMasked(true)
-        stopGps()
-        disconnectSocket()
+    if (currentSession?.status !== 'ACTIVE') return
+    const socket = connectSocket()
+    socketRef.current = socket
+    socket.emit('join_session', { sessionId: currentSession.id })
+    if ('Notification' in window && Notification.permission === 'default') {
+      void Notification.requestPermission()
+    }
+    socket.on('shadow_active', (data) => {
+      setShadowActive(true)
+      setLastShadowPing(data?.timestamp ?? new Date().toISOString())
+    })
+    socket.on('session_masked', () => {
+      setMasked(true)
+      if (currentSession.shadow) setCompletedSession(currentSession)
+      stopGps()
+      disconnectSocket()
+    })
+    socket.on('attention_ping', (alert) => {
+      addAlert(alert)
+      navigator.vibrate?.([80, 40, 80])
+    })
+    socket.on('anomaly_alert', (alert) => {
+      addAlert(alert)
+      navigator.vibrate?.(alert.priority === 'CRITICAL' ? [180, 80, 180, 80, 260] : [90, 50, 90])
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`SafePath ${alert.type.replace('_', ' ')}`, { body: alert.message })
+      }
+    })
+
+    const batteryApi = navigator as Navigator & {
+      getBattery?: () => Promise<BatteryManager>
+    }
+    batteryApi.getBattery?.().then((battery) => {
+      batteryLevelRef.current = Math.round(battery.level * 100)
+      socket.emit('device_status', {
+        sessionId: currentSession.id,
+        batteryLevel: batteryLevelRef.current,
       })
-      socket.on('anomaly_alert', (alert) => addAlert(alert))
+      battery.addEventListener('levelchange', () => {
+        batteryLevelRef.current = Math.round(battery.level * 100)
+        socket.emit('device_status', {
+          sessionId: currentSession.id,
+          batteryLevel: batteryLevelRef.current,
+        })
+      })
+    }).catch(() => {})
 
-      if (navigator.geolocation) {
-        const id = navigator.geolocation.watchPosition(
-          (pos) => {
-            const location = {
-              latitude: pos.coords.latitude,
-              longitude: pos.coords.longitude,
-              accuracy: pos.coords.accuracy,
-              timestamp: new Date().toISOString(),
-            }
-            setLiveLocation(location)
-            socket.emit('location_update', {
-              sessionId: currentSession.id,
-              ...location,
-            })
-          },
-          (err) => setGpsError(err.message),
-          { enableHighAccuracy: true, maximumAge: 3000 },
-        )
-        setWatchId(id)
-      } else {
-        setGpsError('Geolocation not supported on this device')
-      }
-
-      return () => {
-        socket.off('shadow_active')
-        socket.off('session_masked')
-        socket.off('anomaly_alert')
-      }
+    if (navigator.geolocation) {
+      const id = navigator.geolocation.watchPosition(
+        (pos) => {
+          const location = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            timestamp: new Date().toISOString(),
+          }
+          setGpsError(null)
+          setLiveLocation(location)
+          lastLocationRef.current = {
+            latitude: location.latitude,
+            longitude: location.longitude,
+          }
+          socket.emit('location_update', {
+            sessionId: currentSession.id,
+            ...location,
+            batteryLevel: batteryLevelRef.current,
+          })
+        },
+        (err) => setGpsError(err.message),
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 },
+      )
+      watchIdRef.current = id
+    } else {
+      window.setTimeout(() => setGpsError('Geolocation not supported'), 0)
     }
-  }, [currentSession?.status])
 
-  const stopGps = () => {
-    if (watchId !== null) {
-      navigator.geolocation.clearWatch(watchId)
-      setWatchId(null)
+    return () => {
+      socket.off('shadow_active')
+      socket.off('session_masked')
+      socket.off('attention_ping')
+      socket.off('anomaly_alert')
+      stopGps()
+      socketRef.current = null
     }
-  }
+  }, [addAlert, currentSession, setLiveLocation, stopGps])
 
   const handleCreateSession = async () => {
-    if (!route.start || !route.end) return
+    if (!route.start || !route.destination) return
     const session = await createSession.mutateAsync({
-      start: route.start,
-      end: route.end,
+      start: route.start.name,
+      end: route.destination.name,
+      startLat: route.start.lat,
+      startLng: route.start.lng,
+      endLat: route.destination.lat,
+      endLng: route.destination.lng,
     })
     setSessionId(session.id)
   }
 
   const handleEndSession = async () => {
     if (!sessionId) return
+    const sessionToRate = currentSession
     stopGps()
     disconnectSocket()
     await endSession.mutateAsync(sessionId)
@@ -97,164 +183,263 @@ export default function WalkerDashboard() {
     setSessionId(null)
     setMasked(false)
     setShadowActive(false)
+    setSosSent(false)
+    if (sessionToRate?.shadow) setCompletedSession(sessionToRate)
+  }
+
+  const handleSos = () => {
+    if (!sessionId || !socketRef.current) return
+    setSosSent(true)
+    navigator.vibrate?.([220, 80, 220, 80, 320])
+    socketRef.current.emit('sos_trigger', {
+      sessionId,
+      latitude: lastLocationRef.current?.latitude,
+      longitude: lastLocationRef.current?.longitude,
+    })
+    addAlert({
+      type: 'SOS_TRIGGER',
+      message: 'SOS sent to your Shadow. Dispatch escalation is now flagged.',
+      priority: 'CRITICAL',
+      timestamp: new Date().toISOString(),
+    })
+  }
+
+  const handleRateShadow = async () => {
+    if (!completedSession) return
+    await rateShadow.mutateAsync({
+      sessionId: completedSession.id,
+      score: ratingScore,
+      feedback: ratingFeedback.trim() || undefined,
+    })
+    setCompletedSession(null)
+    setRatingScore(5)
+    setRatingFeedback('')
   }
 
   if (!user) return null
 
-  return (
-    <div className="min-h-screen p-6">
-      <div className="max-w-2xl mx-auto">
+  const isPending = currentSession?.status === 'PENDING'
+  const isActive = currentSession?.status === 'ACTIVE'
 
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Walker Dashboard</h1>
-            <p className="text-gray-400 text-sm mt-1">
-              {user.fullName} · Trust score{' '}
-              <span className="text-emerald-400">{user.trustScore}/10</span>
-            </p>
+  return (
+    <div className="h-screen flex flex-col bg-[#080b10] overflow-hidden text-slate-50">
+
+      {/* Map — always fullscreen */}
+      <div className="flex-1 relative">
+        <RouteMap
+          planningMode={!sessionId && !masked}
+          onRouteChange={handleRouteChange}
+          onRouteReady={handleRouteChange}
+          trackingMode={isActive}
+          plannedRoute={currentSession?.plannedRoute}
+        />
+
+        {/* Top right — user badge */}
+        <div className="absolute top-4 left-4 right-4 z-[1000] flex flex-wrap items-start justify-between gap-3 pointer-events-none">
+          <div className="bg-slate-950/90 backdrop-blur-md rounded-md px-[clamp(0.75rem,2vw,1rem)] py-3 border border-slate-700/60 shadow-2xl pointer-events-auto">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-md border border-cyan-300/30 bg-cyan-300/10 flex items-center justify-center text-[10px] font-semibold text-cyan-200">
+                SP
+              </div>
+              <div>
+                <p className="text-xs font-semibold tracking-[0.16em] uppercase text-slate-400">Walker</p>
+                <p className="text-white text-sm font-semibold leading-tight">{user.fullName}</p>
+              </div>
+            </div>
           </div>
-          <button onClick={logout} className="text-sm text-gray-400 hover:text-white transition-colors">
-            Sign out
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
+            <div className="bg-slate-950/90 backdrop-blur-md rounded-md px-3 py-2 border border-slate-700/60">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-slate-500">Trust</p>
+              <p className="text-cyan-200 text-sm font-semibold">{user.trustScore}/10</p>
+            </div>
+            <button
+              onClick={logout}
+              className="bg-slate-950/90 backdrop-blur-md border border-slate-700/60 text-slate-300 hover:text-white hover:border-slate-500 text-xs font-semibold px-3 py-3 rounded-md transition-colors"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
 
-        {/* Alerts */}
+        {/* Anomaly alerts */}
         {alerts.length > 0 && (
-          <div className="mb-6 space-y-2">
+          <div className="absolute top-[clamp(5.5rem,14vh,7rem)] left-4 right-4 z-[1000] mx-auto max-w-2xl space-y-2">
             {alerts.map((alert, i) => (
-              <div key={i} className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3">
-                <span className="text-xl">⚠️</span>
+              <div key={i} className="bg-red-950/92 backdrop-blur-md rounded-md p-4 flex items-start gap-3 shadow-2xl border border-red-400/30">
+                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-red-300 shrink-0" />
                 <div>
-                  <p className="text-red-400 font-medium text-sm">{alert.type.replace('_', ' ')}</p>
-                  <p className="text-red-300 text-xs mt-0.5">{alert.message}</p>
+                  <p className="text-white font-semibold text-sm">{alert.type.replace('_', ' ')}</p>
+                  <p className="text-red-100/80 text-xs mt-0.5">{alert.message}</p>
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Destination masked */}
+        {/* Privacy mask overlay */}
         {masked && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-6 text-center mb-6">
-            <span className="text-4xl">🏠</span>
-            <p className="text-emerald-400 font-medium mt-3">Approaching destination</p>
-            <p className="text-gray-400 text-sm mt-1">Tracking stopped to protect your privacy</p>
-            <button
-              onClick={handleEndSession}
-              className="mt-4 text-sm text-gray-400 hover:text-white transition-colors"
-            >
-              Return to dashboard
-            </button>
-          </div>
-        )}
-
-        {/* No session */}
-        {!sessionId && !masked && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
-            <h2 className="text-lg font-semibold text-white mb-2">Start a monitored journey</h2>
-            <p className="text-gray-400 text-sm mb-6">
-              A verified Shadow from your community will monitor your route in real time.
-            </p>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1.5">Starting point</label>
-                <input
-                  type="text"
-                  value={route.start}
-                  onChange={e => setRoute({ ...route, start: e.target.value })}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                  placeholder="e.g. Eldoret Town Centre"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1.5">Destination</label>
-                <input
-                  type="text"
-                  value={route.end}
-                  onChange={e => setRoute({ ...route, end: e.target.value })}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                  placeholder="e.g. Moi University Main Gate"
-                />
-              </div>
+          <div className="absolute inset-0 z-[2000] flex items-end justify-center pb-8 bg-slate-950/70 backdrop-blur-sm">
+            <div className="bg-slate-950 rounded-md p-8 text-center mx-6 shadow-2xl border border-slate-700/70 w-full max-w-sm">
+              <div className="w-16 h-1 bg-cyan-300 mx-auto mb-6 rounded-full" />
+              <p className="text-white font-bold text-lg">Almost home</p>
+              <p className="text-slate-400 text-sm mt-2 leading-relaxed">
+                Tracking stopped 100m before your destination to protect your privacy.
+              </p>
               <button
-                onClick={handleCreateSession}
-                disabled={createSession.isPending || !route.start || !route.end}
-                className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-emerald-500/40 text-white font-medium rounded-lg py-3 text-sm transition-colors"
+                onClick={handleEndSession}
+                className="mt-6 w-full bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-semibold rounded-md py-3.5 text-sm transition-colors"
               >
-                {createSession.isPending ? 'Creating session...' : 'Request a Shadow'}
+                End journey
               </button>
             </div>
           </div>
         )}
 
-        {/* Pending */}
-        {currentSession?.status === 'PENDING' && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-yellow-500/10 border border-yellow-500/20 mb-4">
-              <span className="text-3xl animate-pulse">⏳</span>
+        {completedSession?.shadow && !masked && (
+          <div className="absolute inset-0 z-[2000] flex items-end justify-center pb-8 bg-slate-950/70 backdrop-blur-sm">
+            <div className="bg-slate-950 rounded-md p-6 mx-6 shadow-2xl border border-slate-700/70 w-full max-w-sm">
+              <p className="text-white font-bold text-lg">Rate your Shadow</p>
+              <p className="text-slate-400 text-sm mt-1">
+                How safe did {completedSession.shadow.fullName} make this journey feel?
+              </p>
+
+              <div className="mt-5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-slate-400 text-xs">Trust score</span>
+                  <span className="text-cyan-200 text-sm font-semibold">{ratingScore}/10</span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="10"
+                  value={ratingScore}
+                  onChange={(e) => setRatingScore(Number(e.target.value))}
+                  className="w-full accent-cyan-300"
+                />
+              </div>
+
+              <textarea
+                value={ratingFeedback}
+                onChange={(e) => setRatingFeedback(e.target.value)}
+                placeholder="Optional feedback"
+                className="mt-4 w-full h-24 bg-slate-900 border border-slate-700 rounded-md px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-300 resize-none"
+              />
+
+              <button
+                onClick={handleRateShadow}
+                disabled={rateShadow.isPending}
+                className="mt-4 w-full bg-cyan-300 hover:bg-cyan-200 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-semibold rounded-md py-3.5 text-sm transition-colors"
+              >
+                {rateShadow.isPending ? 'Saving rating...' : 'Submit rating'}
+              </button>
             </div>
-            <h2 className="text-lg font-semibold text-white">Waiting for a Shadow</h2>
-            <p className="text-gray-400 text-sm mt-2">
-              Your session is visible to verified community members.
-            </p>
-            <div className="mt-4 bg-gray-800 rounded-lg p-3 text-left">
-              <p className="text-xs text-gray-500">Route</p>
-              <p className="text-xs text-gray-300 mt-0.5">
+          </div>
+        )}
+      </div>
+
+      {/* Bottom action panel */}
+      <div className="bg-slate-950 border-t border-slate-800/90 px-[clamp(1rem,3vw,1.5rem)] py-[clamp(0.75rem,2vw,1rem)] safe-area-bottom">
+
+        {/* Planning mode */}
+        {!sessionId && !masked && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-slate-400 text-xs">
+                {!route.start && !route.destination
+                  ? 'Search your start and destination above'
+                  : !route.start
+                  ? 'Now set your starting point'
+                  : !route.destination
+                  ? 'Now set your destination'
+                  : 'Route ready — request a Shadow'}
+              </p>
+              {route.start && route.destination && (
+                <span className="text-cyan-200 text-xs font-semibold">Ready</span>
+              )}
+            </div>
+            <button
+              onClick={handleCreateSession}
+              disabled={createSession.isPending || !route.start || !route.destination}
+              className="w-full bg-cyan-300 hover:bg-cyan-200 active:scale-[0.99] disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-semibold rounded-md py-4 text-sm transition-all"
+            >
+              {createSession.isPending ? (
+                <span className="flex items-center justify-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Finding a Shadow...
+                </span>
+              ) : (
+                'Request a Shadow'
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Pending */}
+        {isPending && (
+          <div className="flex items-center gap-4">
+            <div className="w-11 h-11 rounded-md bg-amber-300/10 border border-amber-300/20 flex items-center justify-center shrink-0">
+              <div className="h-2.5 w-2.5 rounded-full bg-amber-300 animate-pulse" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-white text-sm font-semibold">Waiting for a Shadow</p>
+              <p className="text-slate-400 text-xs truncate mt-0.5">
                 {currentSession.plannedRoute?.start} → {currentSession.plannedRoute?.end}
               </p>
             </div>
             <button
               onClick={handleEndSession}
-              className="mt-6 text-sm text-red-400 hover:text-red-300 transition-colors"
+              className="shrink-0 bg-red-500/10 border border-red-500/20 text-red-300 hover:text-red-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors"
             >
-              Cancel session
+              Cancel
             </button>
           </div>
         )}
 
         {/* Active */}
-        {currentSession?.status === 'ACTIVE' && !masked && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
-            <div className="flex items-center justify-between mb-6">
+        {isActive && !masked && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-white font-medium">Journey active</span>
+                <div className="w-11 h-11 rounded-md bg-cyan-300/10 border border-cyan-300/20 flex items-center justify-center shrink-0">
+                  <div className="h-2.5 w-2.5 rounded-full bg-cyan-300 animate-pulse" />
+                </div>
+                <div>
+                  <p className="text-white text-sm font-semibold">
+                    {currentSession.shadow?.fullName ?? 'Shadow'} is watching
+                  </p>
+                  <p className="text-gray-400 text-xs mt-0.5">
+                    {shadowActive
+                      ? `Active now${lastShadowPing ? ` - ${new Date(lastShadowPing).toLocaleTimeString()}` : ''}`
+                      : 'Connected'}
+                  </p>
+                </div>
               </div>
               {shadowActive && (
-                <span className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-                  👁️ Shadow watching
-                </span>
+                <div className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-pulse" />
               )}
             </div>
-            <div className="space-y-3 mb-6">
-              <div className="bg-gray-800 rounded-lg p-3">
-                <p className="text-xs text-gray-500">Shadow</p>
-                <p className="text-sm text-white mt-0.5">
-                  {currentSession.shadow?.fullName ?? 'Connected'}
-                </p>
+            {gpsError && (
+              <div className="bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">
+                <p className="text-red-300 text-xs">GPS issue: {gpsError}</p>
               </div>
-              <div className="bg-gray-800 rounded-lg p-3">
-                <p className="text-xs text-gray-500">Route</p>
-                <p className="text-sm text-white mt-0.5">
-                  {currentSession.plannedRoute?.start} → {currentSession.plannedRoute?.end}
-                </p>
-              </div>
-              {gpsError && (
-                <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-                  <p className="text-xs text-red-400">GPS: {gpsError}</p>
-                </div>
-              )}
+            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
+              <button
+                onClick={handleSos}
+                disabled={sosSent}
+                className="w-full bg-red-500 hover:bg-red-400 active:scale-[0.99] disabled:bg-red-950 disabled:text-red-300 border border-red-300/35 text-white font-semibold rounded-md py-3.5 text-sm transition-all"
+              >
+                {sosSent ? 'SOS sent' : 'Trigger SOS'}
+              </button>
+              <button
+                onClick={handleEndSession}
+                className="w-full bg-red-500/10 hover:bg-red-500/20 active:scale-[0.99] border border-red-500/25 text-red-300 font-semibold rounded-md py-3.5 text-sm transition-all"
+              >
+                End journey
+              </button>
             </div>
-            <button
-              onClick={handleEndSession}
-              className="w-full bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-medium rounded-lg py-3 text-sm transition-colors"
-            >
-              End journey
-            </button>
           </div>
         )}
-
       </div>
     </div>
   )

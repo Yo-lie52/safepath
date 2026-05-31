@@ -22,27 +22,48 @@ export default function ShadowDashboard() {
 
   const [currentSession, setCurrentSession] = useState<any>(null)
   const [attentionInterval, setAttentionInterval] = useState<NodeJS.Timeout | null>(null)
+  const [privacyMasked, setPrivacyMasked] = useState(false)
+  const [attentionDue, setAttentionDue] = useState(false)
+  const [lastAttentionAck, setLastAttentionAck] = useState<string | null>(null)
 
   const { data: pendingSessions = [] } = usePendingSessions()
   const acceptSession = useAcceptSession()
   const endSession = useEndSession()
 
-  // Connect socket when session is ACTIVE
   useEffect(() => {
     if (currentSession?.status === 'ACTIVE') {
       const socket = connectSocket()
       socket.emit('join_session', { sessionId: currentSession.id })
-      socket.on('location_update', (data) => setLiveLocation(data))
-      socket.on('anomaly_alert', (alert) => addAlert(alert))
-      socket.on('session_masked', () => handleEndSession())
-
+      if ('Notification' in window && Notification.permission === 'default') {
+        void Notification.requestPermission()
+      }
       const interval = setInterval(() => {
+        setAttentionDue(true)
         socket.emit('attention_check', { sessionId: currentSession.id })
+        navigator.vibrate?.([70, 40, 70])
       }, 120000)
       setAttentionInterval(interval)
 
+      socket.on('location_update', (data) => setLiveLocation(data))
+      socket.on('attention_ping', () => {
+        setAttentionDue(true)
+      })
+      socket.on('anomaly_alert', (alert) => {
+        addAlert(alert)
+        navigator.vibrate?.(alert.priority === 'CRITICAL' ? [200, 80, 200, 80, 300] : [90, 50, 90])
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(`SafePath ${alert.type.replace('_', ' ')}`, { body: alert.message })
+        }
+      })
+      socket.on('session_masked', () => {
+        setPrivacyMasked(true)
+        clearInterval(interval)
+        disconnectSocket()
+      })
+
       return () => {
         socket.off('location_update')
+        socket.off('attention_ping')
         socket.off('anomaly_alert')
         socket.off('session_masked')
         clearInterval(interval)
@@ -52,6 +73,7 @@ export default function ShadowDashboard() {
 
   const handleAccept = async (sessionId: string) => {
     const session = await acceptSession.mutateAsync(sessionId)
+    setPrivacyMasked(false)
     setCurrentSession(session)
   }
 
@@ -61,40 +83,79 @@ export default function ShadowDashboard() {
     disconnectSocket()
     await endSession.mutateAsync(currentSession.id)
     setCurrentSession(null)
+    setPrivacyMasked(false)
     clearAlerts()
+  }
+
+  const handleAttentionAck = () => {
+    if (!currentSession) return
+    const socket = connectSocket()
+    const timestamp = new Date().toISOString()
+    socket.emit('attention_ack', { sessionId: currentSession.id })
+    setAttentionDue(false)
+    setLastAttentionAck(timestamp)
   }
 
   if (!user) return null
 
   return (
-    <div className="min-h-screen p-6">
-      <div className="max-w-3xl mx-auto">
-
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Shadow Dashboard</h1>
-            <p className="text-gray-400 text-sm mt-1">
-              {user.fullName} · Trust score{' '}
-              <span className="text-emerald-400">{user.trustScore}/10</span>
-            </p>
+    <div className="min-h-screen bg-[#080b10] text-slate-50">
+      <header className="border-b border-slate-800/90 bg-slate-950/70 backdrop-blur px-[clamp(1rem,3vw,1.5rem)] py-4 sticky top-0 z-20">
+        <div className="mx-auto max-w-7xl flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-md border border-cyan-300/30 bg-cyan-300/10 flex items-center justify-center text-xs font-semibold text-cyan-200">
+              SP
+            </div>
+            <div>
+              <p className="text-sm font-semibold tracking-[0.18em] uppercase">SafePath</p>
+              <p className="text-xs text-slate-500">Shadow operations</p>
+            </div>
           </div>
-          <button onClick={logout} className="text-sm text-gray-400 hover:text-white transition-colors">
-            Sign out
-          </button>
+
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:block rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-right">
+              <p className="text-xs text-slate-500">{user.fullName}</p>
+              <p className="text-xs font-semibold text-cyan-200">Trust {user.trustScore}/10</p>
+            </div>
+            <button
+              onClick={logout}
+              className="rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl p-[clamp(1rem,3vw,2rem)]">
+        <div className="mb-6 grid gap-3 md:grid-cols-3">
+            <div className="rounded-md border border-slate-800 bg-slate-950 p-[clamp(0.9rem,2vw,1rem)]">
+            <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Queue</p>
+            <p className="mt-2 text-2xl font-semibold">{pendingSessions.length}</p>
+            <p className="text-xs text-slate-500">Pending requests</p>
+          </div>
+            <div className="rounded-md border border-slate-800 bg-slate-950 p-[clamp(0.9rem,2vw,1rem)]">
+            <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Status</p>
+            <p className="mt-2 text-2xl font-semibold">{currentSession ? 'Active' : 'Standby'}</p>
+            <p className="text-xs text-slate-500">Monitoring state</p>
+          </div>
+            <div className="rounded-md border border-slate-800 bg-slate-950 p-[clamp(0.9rem,2vw,1rem)]">
+            <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Alerts</p>
+            <p className="mt-2 text-2xl font-semibold">{alerts.length}</p>
+            <p className="text-xs text-slate-500">Current session</p>
+          </div>
         </div>
 
-        {/* Alerts */}
         {alerts.length > 0 && (
-          <div className="mb-6 space-y-2">
+          <div className="mb-6 grid gap-2">
             {alerts.map((alert, i) => (
-              <div key={i} className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3">
-                <span className="text-xl">⚠️</span>
+              <div key={i} className="rounded-md border border-red-400/30 bg-red-950/50 px-4 py-3 flex items-start gap-3">
+                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-red-300 shrink-0" />
                 <div>
-                  <p className="text-red-400 font-medium text-sm">{alert.type.replace('_', ' ')}</p>
-                  <p className="text-red-300 text-xs mt-0.5">{alert.message}</p>
+                  <p className="text-sm font-semibold text-red-100">{alert.type.replace('_', ' ')}</p>
+                  <p className="text-xs text-red-100/70 mt-0.5">{alert.message}</p>
                   {alert.deviation && (
-                    <p className="text-red-300 text-xs">Deviation: {alert.deviation}m</p>
+                    <p className="text-xs text-red-100/70">Deviation: {alert.deviation}m</p>
                   )}
                 </div>
               </div>
@@ -102,97 +163,139 @@ export default function ShadowDashboard() {
           </div>
         )}
 
-        {/* Active session — live map */}
-        {currentSession?.status === 'ACTIVE' && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden mb-6">
-            <div className="p-4 flex items-center justify-between border-b border-gray-800">
-              <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-white font-medium">Monitoring live</span>
+        {currentSession?.status === 'ACTIVE' ? (
+          <section className="grid gap-5 lg:grid-cols-[1fr_360px]">
+            <div className="rounded-md border border-slate-800 bg-slate-950 overflow-hidden">
+              <div className="border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className={`h-2.5 w-2.5 rounded-full ${privacyMasked ? 'bg-amber-300' : 'bg-cyan-300 animate-pulse'}`} />
+                  <div>
+                    <p className="text-sm font-semibold">
+                      {privacyMasked ? 'Live view frozen' : 'Monitoring live'}
+                    </p>
+                    <p className="text-xs text-slate-500">Walker: {currentSession.walker?.fullName}</p>
+                  </div>
+                </div>
+                <span className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-400">
+                  {privacyMasked ? 'Masked' : 'Active'}
+                </span>
               </div>
-              <span className="text-xs text-gray-400">
-                Walker: {currentSession.walker?.fullName}
-              </span>
-            </div>
 
-            <div className="h-80">
-              <LiveMap
-                liveLocation={liveLocation}
-                locationHistory={locationHistory}
-              />
-            </div>
-
-            <div className="p-4 grid grid-cols-2 gap-3">
-              <div className="bg-gray-800 rounded-lg p-3">
-                <p className="text-xs text-gray-500">Route</p>
-                <p className="text-xs text-white mt-0.5">
-                  {currentSession.plannedRoute?.start} → {currentSession.plannedRoute?.end}
-                </p>
+              <div className="h-[62vh] min-h-96 relative">
+                <LiveMap liveLocation={liveLocation} locationHistory={locationHistory} />
+                {privacyMasked && (
+                  <div className="absolute inset-x-4 bottom-4 rounded-md border border-amber-300/30 bg-slate-950/92 backdrop-blur p-4">
+                    <p className="text-sm font-semibold text-amber-200">Destination masked</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Tracking stopped before the final location to protect the Walker.
+                    </p>
+                  </div>
+                )}
+                {attentionDue && !privacyMasked && (
+                  <div className="absolute inset-x-4 top-4 rounded-md border border-cyan-300/30 bg-slate-950/92 backdrop-blur p-4 shadow-2xl">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-semibold text-cyan-100">Attention check</p>
+                        <p className="mt-1 text-xs text-slate-400">Confirm you are still watching the Walker live map.</p>
+                      </div>
+                      <button
+                        onClick={handleAttentionAck}
+                        className="rounded-md bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-200"
+                      >
+                        Confirm watching
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="bg-gray-800 rounded-lg p-3">
-                <p className="text-xs text-gray-500">Last update</p>
-                <p className="text-xs text-white mt-0.5">
-                  {liveLocation
-                    ? new Date(liveLocation.timestamp).toLocaleTimeString()
-                    : 'Waiting...'}
-                </p>
+            </div>
+
+            <aside className="rounded-md border border-slate-800 bg-slate-950 p-5 h-fit">
+              <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Session detail</p>
+              <div className="mt-5 space-y-4">
+                <div>
+                  <p className="text-xs text-slate-500 mb-1">Route</p>
+                  <p className="text-sm text-white leading-6">
+                    {currentSession.plannedRoute?.start} → {currentSession.plannedRoute?.end}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-md border border-slate-800 bg-slate-900/50 p-3">
+                    <p className="text-xs text-slate-500">Updates</p>
+                    <p className="text-lg font-semibold">{locationHistory.length}</p>
+                  </div>
+                  <div className="rounded-md border border-slate-800 bg-slate-900/50 p-3">
+                    <p className="text-xs text-slate-500">Last seen</p>
+                    <p className="text-sm font-semibold">
+                      {liveLocation ? new Date(liveLocation.timestamp).toLocaleTimeString() : 'Waiting'}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-md border border-slate-800 bg-slate-900/50 p-3">
+                  <p className="text-xs text-slate-500">Attention</p>
+                  <p className="text-sm font-semibold">
+                    {attentionDue
+                      ? 'Check due'
+                      : lastAttentionAck
+                      ? `Confirmed ${new Date(lastAttentionAck).toLocaleTimeString()}`
+                      : 'Watching'}
+                  </p>
+                </div>
+                <div className="rounded-md border border-slate-800 bg-slate-900/50 p-3">
+                  <p className="text-xs text-slate-500">Trust scoring</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400">
+                    Post-session rating updates Shadow trust with match weighting, flag history, and alert severity inputs.
+                  </p>
+                </div>
+                <button
+                  onClick={handleEndSession}
+                  className="w-full rounded-md border border-red-400/30 bg-red-500/10 py-3 text-sm font-semibold text-red-200 hover:bg-red-500/20 transition-colors"
+                >
+                  {privacyMasked ? 'Close session' : 'End monitoring'}
+                </button>
               </div>
-            </div>
-
-            <div className="px-4 pb-4">
-              <button
-                onClick={handleEndSession}
-                className="w-full bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-medium rounded-lg py-3 text-sm transition-colors"
-              >
-                End monitoring
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Pending sessions list */}
-        {!currentSession && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-white">Available sessions</h2>
-              <span className="text-xs text-gray-500 bg-gray-800 px-3 py-1 rounded-full">
+            </aside>
+          </section>
+        ) : (
+          <section className="rounded-md border border-slate-800 bg-slate-950">
+            <div className="border-b border-slate-800 px-5 py-4 flex items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-semibold">Available sessions</h1>
+                <p className="text-sm text-slate-500 mt-1">Verified Shadows can accept pending Walker requests.</p>
+              </div>
+              <span className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-400">
                 {pendingSessions.length} waiting
               </span>
             </div>
 
             {pendingSessions.length === 0 ? (
-              <div className="text-center py-12">
-                <span className="text-4xl">🔍</span>
-                <p className="text-gray-400 text-sm mt-4">No pending sessions right now</p>
-                <p className="text-gray-600 text-xs mt-1">Auto-refreshing every 5 seconds...</p>
+              <div className="px-5 py-16 text-center">
+                <div className="mx-auto mb-5 h-10 w-10 rounded-full border border-slate-700 bg-slate-900" />
+                <p className="text-sm font-semibold text-slate-300">No pending sessions</p>
+                <p className="text-xs text-slate-500 mt-1">The queue refreshes automatically.</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-slate-800">
                 {pendingSessions.map((session: any) => (
-                  <div
-                    key={session.id}
-                    className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-white text-sm font-medium">
-                          {session.walker?.fullName}
-                        </span>
-                        <span className="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                          ⭐ {session.walker?.trustScore}
+                  <div key={session.id} className="px-5 py-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <span className="text-sm font-semibold text-white">{session.walker?.fullName}</span>
+                        <span className="rounded-md bg-cyan-300/10 border border-cyan-300/20 px-2 py-0.5 text-xs text-cyan-200">
+                          Trust {session.walker?.trustScore}/10
                         </span>
                       </div>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-sm text-slate-400 truncate">
                         {session.plannedRoute?.start} → {session.plannedRoute?.end}
                       </p>
-                      <p className="text-xs text-gray-600 mt-0.5">
-                        {new Date(session.createdAt).toLocaleTimeString()}
+                      <p className="text-xs text-slate-600 mt-1">
+                        Requested at {new Date(session.createdAt).toLocaleTimeString()}
                       </p>
                     </div>
                     <button
                       onClick={() => handleAccept(session.id)}
                       disabled={acceptSession.isPending}
-                      className="bg-emerald-500 hover:bg-emerald-400 disabled:bg-emerald-500/40 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                      className="rounded-md bg-cyan-300 hover:bg-cyan-200 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 text-sm font-semibold px-5 py-2.5 transition-colors"
                     >
                       Accept
                     </button>
@@ -200,10 +303,9 @@ export default function ShadowDashboard() {
                 ))}
               </div>
             )}
-          </div>
+          </section>
         )}
-
-      </div>
+      </main>
     </div>
   )
 }
