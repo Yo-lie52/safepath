@@ -123,12 +123,7 @@ export class SessionsService {
       },
     })
 
-    const aggregate = await this.prisma.trustScore.aggregate({
-      where: { ratedId: session.shadowId },
-      _avg: { score: true },
-    })
-
-    const trustScore = Number((aggregate._avg.score ?? 5).toFixed(2))
+    const trustScore = await this.recalculateShadowTrustScore(session.shadowId)
     const shadow = await this.prisma.user.update({
       where: { id: session.shadowId },
       data: { trustScore },
@@ -268,5 +263,59 @@ export class SessionsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } })
     if (!user || user.role !== 'ADMIN') throw new ForbiddenException('Admin access required')
     return user
+  }
+
+  private async recalculateShadowTrustScore(shadowId: string) {
+    const ratings = await this.prisma.trustScore.findMany({
+      where: { ratedId: shadowId },
+      include: {
+        session: {
+          select: {
+            status: true,
+            startedAt: true,
+            endedAt: true,
+            alerts: { select: { priority: true } },
+          },
+        },
+      },
+    })
+
+    if (!ratings.length) return 5
+
+    const weighted = ratings.reduce(
+      (total, rating) => {
+        const matchWeight = this.matchWeight(rating.session)
+        const incidentPenalty = this.alertSeverityPenalty(rating.session.alerts)
+        const flagPenalty = rating.session.status === 'FLAGGED' ? 0.5 : 0
+        const adjustedScore = Math.max(1, Math.min(10, rating.score - incidentPenalty - flagPenalty))
+
+        return {
+          score: total.score + adjustedScore * matchWeight,
+          weight: total.weight + matchWeight,
+        }
+      },
+      { score: 0, weight: 0 },
+    )
+
+    return Number((weighted.score / weighted.weight).toFixed(2))
+  }
+
+  private matchWeight(session: { startedAt: Date | null; endedAt: Date | null }) {
+    if (!session.startedAt || !session.endedAt) return 1
+
+    const durationMinutes = (session.endedAt.getTime() - session.startedAt.getTime()) / 60000
+    if (durationMinutes >= 30) return 1.25
+    if (durationMinutes >= 10) return 1.1
+    if (durationMinutes > 0 && durationMinutes < 3) return 0.85
+    return 1
+  }
+
+  private alertSeverityPenalty(alerts: { priority: string }[]) {
+    return alerts.reduce((penalty, alert) => {
+      if (alert.priority === 'CRITICAL') return penalty + 1
+      if (alert.priority === 'HIGH') return penalty + 0.6
+      if (alert.priority === 'MEDIUM') return penalty + 0.25
+      return penalty
+    }, 0)
   }
 }
