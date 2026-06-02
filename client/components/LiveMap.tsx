@@ -85,32 +85,30 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
     mapRef.current.panTo(latlng)
   }, [liveLocation, locationHistory])
 
-  if (!liveLocation) {
-    return (
-      <div className="h-full flex items-center justify-center bg-slate-950">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-cyan-300/40 bg-cyan-300/10 animate-pulse" />
-          <p className="text-slate-400 text-sm">Waiting for Walker location...</p>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute bottom-4 left-4 right-4 z-[500] rounded-md border border-slate-700/60 bg-slate-950/90 px-4 py-3 backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-cyan-300 animate-pulse" />
-            <span className="text-sm font-semibold text-white">Live map shadow view</span>
+      {!liveLocation ? (
+        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-950">
+          <div className="text-center">
+            <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-cyan-300/40 bg-cyan-300/10 animate-pulse" />
+            <p className="text-slate-400 text-sm">Waiting for Walker location...</p>
           </div>
-          <span className="text-xs text-slate-400">
-            {new Date(liveLocation.timestamp).toLocaleTimeString()}
-            {liveLocation.accuracy ? ` - ${Math.round(liveLocation.accuracy)}m GPS` : ''}
-          </span>
         </div>
-      </div>
+      ) : (
+        <div className="absolute bottom-4 left-4 right-4 z-[500] rounded-md border border-slate-700/60 bg-slate-950/90 px-4 py-3 backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-cyan-300 animate-pulse" />
+              <span className="text-sm font-semibold text-white">Live map shadow view</span>
+            </div>
+            <span className="text-xs text-slate-400">
+              {new Date(liveLocation.timestamp).toLocaleTimeString()}
+              {liveLocation.accuracy ? ` - ${Math.round(liveLocation.accuracy)}m GPS` : ''}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

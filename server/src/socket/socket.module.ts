@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { JwtModule } from '@nestjs/jwt'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { SocketGateway } from './socket.gateway'
+import { EmergencyNotifierService } from './emergency-notifier.service'
 
 @Module({
   imports: [
@@ -13,6 +14,6 @@ import { SocketGateway } from './socket.gateway'
       inject: [ConfigService],
     }),
   ],
-  providers: [SocketGateway],
+  providers: [SocketGateway, EmergencyNotifierService],
 })
 export class SocketModule {}

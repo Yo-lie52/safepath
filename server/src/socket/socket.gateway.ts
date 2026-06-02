@@ -10,6 +10,7 @@ import {
 import { Server, Socket } from 'socket.io'
 import { JwtService } from '@nestjs/jwt'
 import { PrismaService } from '../prisma/prisma.service'
+import { EmergencyNotifierService } from './emergency-notifier.service'
 
 interface LocationPayload {
   sessionId: string
@@ -41,6 +42,7 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   constructor(
     private jwt: JwtService,
     private prisma: PrismaService,
+    private emergencyNotifier: EmergencyNotifierService,
   ) {}
 
   async handleConnection(client: Socket) {
@@ -153,7 +155,7 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
     })
     if (!session || session.walkerId !== userId || session.status !== 'ACTIVE') return
 
-    this.checkBattery(data.sessionId, data.batteryLevel)
+    await this.checkBattery(data.sessionId, data.batteryLevel)
   }
 
   // Attention check — Shadow confirms they are watching
@@ -190,7 +192,8 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     const session = await this.prisma.session.findUnique({
       where: { id: data.sessionId },
-    })
+      include: { walker: { select: { fullName: true } } },
+    }) as any
     if (!session || session.walkerId !== userId) return
 
     const alert: AlertPayload = {
@@ -200,18 +203,64 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
       priority: 'CRITICAL',
     }
 
+    await this.recordAlert({
+      ...alert,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      dispatchNote: 'Notify saved emergency contacts and escalate to local response if unacknowledged.',
+    })
+
+    const notifications = await this.emergencyNotifier.notifySosContacts({
+      sessionId: data.sessionId,
+      walkerId: session.walkerId,
+      walkerName: session.walker?.fullName,
+      latitude: data.latitude,
+      longitude: data.longitude,
+    })
+
     this.server.to(data.sessionId).emit('anomaly_alert', {
       type: alert.type,
       message: alert.message,
       priority: alert.priority,
       latitude: data.latitude,
       longitude: data.longitude,
+      notifications,
       timestamp: new Date().toISOString(),
     })
 
     await this.prisma.session.update({
       where: { id: data.sessionId },
       data: { status: 'FLAGGED' },
+    })
+  }
+
+  @SubscribeMessage('quick_message')
+  async handleQuickMessage(
+    @MessageBody() data: { sessionId: string; message: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const userId = this.connectedUsers.get(client.id)
+    if (!userId || !data.message?.trim()) return
+
+    const session = await this.prisma.session.findUnique({
+      where: { id: data.sessionId },
+    })
+    if (!session || (session.walkerId !== userId && session.shadowId !== userId)) return
+
+    const saved = await this.prisma.sessionMessage.create({
+      data: {
+        sessionId: data.sessionId,
+        senderId: userId,
+        message: data.message.trim().slice(0, 240),
+      },
+    })
+
+    this.server.to(data.sessionId).emit('quick_message', {
+      id: saved.id,
+      sessionId: saved.sessionId,
+      senderId: saved.senderId,
+      message: saved.message,
+      timestamp: saved.createdAt.toISOString(),
     })
   }
 
@@ -246,7 +295,7 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private async checkAnomalies(data: LocationPayload, session: any, client: Socket) {
     const route = session.plannedRoute as any
 
-    this.checkBattery(data.sessionId, data.batteryLevel)
+    await this.checkBattery(data.sessionId, data.batteryLevel)
 
     // Check route deviation against the planned route corridor
     if (route?.startLat && route?.startLng && route?.endLat && route?.endLng) {
@@ -265,6 +314,12 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
           priority: 'HIGH',
           deviation: Math.round(deviation),
           timestamp: new Date().toISOString(),
+        })
+        await this.recordAlert({
+          sessionId: data.sessionId,
+          type: 'ROUTE_DEVIATION',
+          message: 'Walker has deviated more than 80m from planned route',
+          priority: 'HIGH',
         })
         await this.prisma.session.update({
           where: { id: data.sessionId },
@@ -292,14 +347,26 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
           priority: 'HIGH',
           timestamp: new Date().toISOString(),
         })
+        await this.recordAlert({
+          sessionId: data.sessionId,
+          type: 'PROLONGED_STOP',
+          message: 'Walker has not moved for an extended period',
+          priority: 'HIGH',
+        })
       }
     }
   }
 
-  private checkBattery(sessionId: string, batteryLevel?: number) {
+  private async checkBattery(sessionId: string, batteryLevel?: number) {
     if (batteryLevel === undefined || batteryLevel === null) return
     if (batteryLevel <= 15 && !this.lowBatteryAlerts.has(sessionId)) {
       this.lowBatteryAlerts.add(sessionId)
+      await this.recordAlert({
+        sessionId,
+        type: 'LOW_BATTERY',
+        message: `Walker's battery is low (${Math.round(batteryLevel)}%)`,
+        priority: 'MEDIUM',
+      })
       this.server.to(sessionId).emit('anomaly_alert', {
         type: 'LOW_BATTERY',
         message: `Walker's battery is low (${Math.round(batteryLevel)}%)`,
@@ -327,6 +394,12 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
         priority: 'HIGH',
         timestamp: new Date().toISOString(),
       })
+      await this.recordAlert({
+        sessionId,
+        type: 'SIGNAL_LOSS',
+        message: 'Walker signal has been silent for more than 45 seconds',
+        priority: 'HIGH',
+      })
       await this.prisma.session.update({
         where: { id: sessionId },
         data: { status: 'FLAGGED' },
@@ -341,6 +414,28 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const timeout = this.sessionWatchdogs.get(sessionId)
     if (timeout) clearTimeout(timeout)
     this.sessionWatchdogs.delete(sessionId)
+  }
+
+  private async recordAlert(data: {
+    sessionId: string
+    type: string
+    message: string
+    priority?: string
+    latitude?: number
+    longitude?: number
+    dispatchNote?: string
+  }) {
+    await this.prisma.sessionAlert.create({
+      data: {
+        sessionId: data.sessionId,
+        type: data.type,
+        message: data.message,
+        priority: data.priority ?? 'MEDIUM',
+        latitude: data.latitude,
+        longitude: data.longitude,
+        dispatchNote: data.dispatchNote,
+      },
+    }).catch(() => undefined)
   }
 
   private distanceFromRouteMeters(

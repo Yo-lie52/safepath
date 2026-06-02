@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isAxiosError } from 'axios'
 import api from '@/lib/api'
 
 interface LocationPoint {
@@ -8,25 +9,49 @@ interface LocationPoint {
   timestamp: string
 }
 
+interface PlannedRoute {
+  start?: string
+  end?: string
+  startLat?: number
+  startLng?: number
+  endLat?: number
+  endLng?: number
+}
+
 interface Session {
   id: string
   walkerId: string
   shadowId: string | null
   status: 'PENDING' | 'ACTIVE' | 'COMPLETED' | 'FLAGGED'
-  plannedRoute: any
+  plannedRoute: PlannedRoute
   startedAt: string | null
   createdAt: string
   walker: { id: string; fullName: string; trustScore: number }
   shadow?: { id: string; fullName: string; trustScore: number } | null
 }
 
-interface AnomalyAlert {
-  type: 'ROUTE_DEVIATION' | 'PROLONGED_STOP' | 'SIGNAL_LOSS' | 'LOW_BATTERY' | 'SOS_TRIGGER' | 'ATTENTION_PING'
+export type AlertType =
+  | 'ROUTE_DEVIATION'
+  | 'PROLONGED_STOP'
+  | 'SIGNAL_LOSS'
+  | 'LOW_BATTERY'
+  | 'SOS_TRIGGER'
+  | 'ATTENTION_PING'
+
+export interface AnomalyAlert {
+  type: AlertType
   message: string
   timestamp: string
   deviation?: number
   batteryLevel?: number
   priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+}
+
+const errorMessage = (err: unknown, fallback: string) => {
+  if (isAxiosError<{ message?: string }>(err)) {
+    return err.response?.data?.message ?? fallback
+  }
+  return fallback
 }
 
 interface SessionState {
@@ -37,7 +62,7 @@ interface SessionState {
   alerts: AnomalyAlert[]
   isLoading: boolean
   error: string | null
-  createSession: (plannedRoute?: object) => Promise<Session | null>
+  createSession: (plannedRoute?: PlannedRoute) => Promise<Session | null>
   fetchPendingSessions: () => Promise<void>
   acceptSession: (sessionId: string) => Promise<void>
   endSession: (sessionId: string) => Promise<void>
@@ -63,8 +88,8 @@ export const useSessionStore = create<SessionState>((set) => ({
       const res = await api.post('/sessions', { plannedRoute })
       set({ currentSession: res.data, isLoading: false })
       return res.data
-    } catch (err: any) {
-      set({ error: err.response?.data?.message || 'Failed to create session', isLoading: false })
+    } catch (err: unknown) {
+      set({ error: errorMessage(err, 'Failed to create session'), isLoading: false })
       return null
     }
   },
@@ -87,8 +112,8 @@ export const useSessionStore = create<SessionState>((set) => ({
         pendingSessions: [],
         isLoading: false,
       })
-    } catch (err: any) {
-      set({ error: err.response?.data?.message || 'Failed to accept session', isLoading: false })
+    } catch (err: unknown) {
+      set({ error: errorMessage(err, 'Failed to accept session'), isLoading: false })
     }
   },
 

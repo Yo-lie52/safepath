@@ -17,7 +17,13 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (user) {
-      router.push(user.role === 'WALKER' ? '/dashboard/walker' : '/dashboard/shadow')
+      router.push(
+        user.role === 'ADMIN'
+          ? '/dashboard/admin'
+          : user.role === 'WALKER'
+          ? '/dashboard/walker'
+          : '/dashboard/shadow',
+      )
     }
   }, [user, router])
 

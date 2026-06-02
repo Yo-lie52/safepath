@@ -42,6 +42,7 @@ model User {
   shadowSessions  Session[]    @relation("ShadowSessions")
   givenRatings    TrustScore[] @relation("RaterScores")
   receivedRatings TrustScore[] @relation("RatedScores")
+  emergencyContacts EmergencyContact[]
 }
 
 model Session {
@@ -58,6 +59,43 @@ model Session {
   shadow       User?         @relation("ShadowSessions", fields: [shadowId], references: [id])
   locationLogs LocationLog[]
   trustScore   TrustScore?
+  alerts       SessionAlert[]
+  messages     SessionMessage[]
+}
+
+model EmergencyContact {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  phone     String
+  email     String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model SessionAlert {
+  id           String   @id @default(uuid())
+  sessionId    String
+  type         String
+  message      String
+  priority     String   @default("MEDIUM")
+  latitude     Float?
+  longitude    Float?
+  dispatchNote String?
+  createdAt    DateTime @default(now())
+
+  session      Session  @relation(fields: [sessionId], references: [id])
+}
+
+model SessionMessage {
+  id        String   @id @default(uuid())
+  sessionId String
+  senderId  String
+  message   String
+  createdAt DateTime @default(now())
+
+  session   Session  @relation(fields: [sessionId], references: [id])
 }
 
 model LocationLog {

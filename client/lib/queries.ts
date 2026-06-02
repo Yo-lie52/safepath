@@ -27,7 +27,17 @@ export const useSession = (sessionId: string | null) =>
     },
   })
 
-export const useMySessionss = () =>
+export const useActiveSession = () =>
+  useQuery({
+    queryKey: ['sessions', 'active'],
+    queryFn: async () => {
+      const res = await api.get('/sessions/active')
+      return res.data
+    },
+    refetchInterval: 5000,
+  })
+
+export const useMySessions = () =>
   useQuery({
     queryKey: ['sessions', 'mine'],
     queryFn: async () => {
@@ -35,6 +45,50 @@ export const useMySessionss = () =>
       return res.data
     },
   })
+
+export const useEmergencyContacts = () =>
+  useQuery({
+    queryKey: ['sessions', 'contacts', 'emergency'],
+    queryFn: async () => {
+      const res = await api.get('/sessions/contacts/emergency')
+      return res.data
+    },
+  })
+
+export const useSaveEmergencyContacts = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (contacts: { id?: string; name: string; phone: string; email?: string }[]) => {
+      const res = await api.post('/sessions/contacts/emergency', { contacts })
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sessions', 'contacts', 'emergency'] })
+    },
+  })
+}
+
+export const useAdminUsers = () =>
+  useQuery({
+    queryKey: ['sessions', 'admin', 'users'],
+    queryFn: async () => {
+      const res = await api.get('/sessions/admin/users')
+      return res.data
+    },
+  })
+
+export const useVerifyUser = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ userId, verified }: { userId: string; verified: boolean }) => {
+      const res = await api.patch(`/sessions/admin/users/${userId}/verify`, { verified })
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sessions', 'admin', 'users'] })
+    },
+  })
+}
 
 // ─── Session Mutations ─────────────────────────────────────
 
@@ -71,8 +125,11 @@ export const useEndSession = () => {
       const res = await api.patch(`/sessions/${sessionId}/end`)
       return res.data
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    onSuccess: (endedSession, sessionId) => {
+      queryClient.setQueryData(['sessions', 'active'], null)
+      queryClient.setQueryData(['sessions', sessionId], endedSession)
+      queryClient.invalidateQueries({ queryKey: ['sessions', 'mine'] })
+      queryClient.invalidateQueries({ queryKey: ['sessions', 'pending'] })
     },
   })
 }

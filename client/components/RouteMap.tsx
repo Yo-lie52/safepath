@@ -20,8 +20,8 @@ interface LivePoint {
 
 interface Props {
   planningMode?: boolean
-  onRouteChange?: (route: { start: LocationPoint | null; destination: LocationPoint | null }) => void
-  onRouteReady?: (route: { start: LocationPoint; destination: LocationPoint }) => void
+  onRouteChange?: (route: { start: LocationPoint | null; destination: LocationPoint | null; routePath?: [number, number][] }) => void
+  onRouteReady?: (route: { start: LocationPoint; destination: LocationPoint; routePath?: [number, number][] }) => void
   trackingMode?: boolean
   liveLocation?: LivePoint | null
   locationHistory?: LivePoint[]
@@ -32,6 +32,7 @@ interface Props {
     startLng?: number
     endLat?: number
     endLng?: number
+    routePath?: [number, number][]
   }
 }
 
@@ -143,6 +144,7 @@ export default function RouteMap({
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [locationMessage, setLocationMessage] = useState('Use phone GPS for your start point')
+  const [routePath, setRoutePath] = useState<[number, number][]>([])
 
   const setCurrentLocation = async (lat: number, lng: number) => {
     const fallbackName = 'My current location'
@@ -257,16 +259,44 @@ export default function RouteMap({
     }
   }, [destination])
 
+  // Fetch a walkable route when planning. Falls back to a straight line.
+  useEffect(() => {
+    if (!start || !destination) {
+      window.setTimeout(() => setRoutePath([]), 0)
+      return
+    }
+
+    const controller = new AbortController()
+    const fetchRoute = async () => {
+      try {
+        const url = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${start.lng},${start.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`
+        const res = await fetch(url, { signal: controller.signal })
+        const data = await res.json()
+        const coordinates = data?.routes?.[0]?.geometry?.coordinates
+        if (Array.isArray(coordinates)) {
+          setRoutePath(coordinates.map(([lng, lat]: [number, number]) => [lat, lng]))
+        } else {
+          setRoutePath([])
+        }
+      } catch {
+        if (!controller.signal.aborted) setRoutePath([])
+      }
+    }
+
+    void fetchRoute()
+    return () => controller.abort()
+  }, [start, destination])
+
   // Route line between start and destination
   useEffect(() => {
-    onRouteChange?.({ start, destination })
+    onRouteChange?.({ start, destination, routePath })
     if (!mapRef.current) return
     if (!start || !destination) {
       routeLineRef.current?.remove()
       routeLineRef.current = null
       return
     }
-    const points: L.LatLngExpression[] = [
+    const points: L.LatLngExpression[] = routePath.length > 1 ? routePath : [
       [start.lat, start.lng],
       [destination.lat, destination.lng],
     ]
@@ -281,8 +311,8 @@ export default function RouteMap({
       }).addTo(mapRef.current)
     }
     mapRef.current.fitBounds(L.latLngBounds(points), { padding: [90, 90] })
-    onRouteReady?.({ start, destination })
-  }, [start, destination, onRouteChange, onRouteReady])
+    onRouteReady?.({ start, destination, routePath })
+  }, [start, destination, routePath, onRouteChange, onRouteReady])
 
   // Live walker marker (tracking mode)
   useEffect(() => {
@@ -316,6 +346,25 @@ export default function RouteMap({
   // Planned route markers in tracking mode
   useEffect(() => {
     if (!mapRef.current || !plannedRoute?.startLat) return
+    const plannedPoints = plannedRoute.routePath?.length
+      ? plannedRoute.routePath
+      : plannedRoute.endLat && plannedRoute.endLng
+      ? [
+          [plannedRoute.startLat, plannedRoute.startLng!],
+          [plannedRoute.endLat, plannedRoute.endLng],
+        ] as [number, number][]
+      : []
+
+    if (plannedPoints.length > 1) {
+      L.polyline(plannedPoints, {
+        color: '#06b6d4',
+        weight: 4,
+        dashArray: '10 8',
+        opacity: 0.8,
+      }).addTo(mapRef.current)
+      mapRef.current.fitBounds(L.latLngBounds(plannedPoints), { padding: [80, 80] })
+    }
+
     L.marker([plannedRoute.startLat!, plannedRoute.startLng!], {
       icon: pinIcon('#67e8f9', 'S'),
     }).addTo(mapRef.current).bindPopup(`Start: ${plannedRoute.start}`)

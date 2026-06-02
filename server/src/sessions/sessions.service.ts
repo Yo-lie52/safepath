@@ -51,6 +51,23 @@ export class SessionsService {
     })
   }
 
+  async getActiveSession(userId: string) {
+    return this.prisma.session.findFirst({
+      where: {
+        status: { in: ['PENDING', 'ACTIVE', 'FLAGGED'] },
+        OR: [{ walkerId: userId }, { shadowId: userId }],
+      },
+      include: {
+        walker: { select: { id: true, fullName: true, trustScore: true } },
+        shadow: { select: { id: true, fullName: true, trustScore: true } },
+        locationLogs: { orderBy: { recordedAt: 'asc' }, take: 100 },
+        alerts: { orderBy: { createdAt: 'desc' }, take: 20 },
+        messages: { orderBy: { createdAt: 'asc' }, take: 50 },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+  }
+
   // End a session
   async endSession(sessionId: string, userId: string) {
     const session = await this.prisma.session.findUnique({
@@ -129,6 +146,8 @@ export class SessionsService {
         walker: { select: { id: true, fullName: true, trustScore: true } },
         shadow: { select: { id: true, fullName: true, trustScore: true } },
         locationLogs: { orderBy: { recordedAt: 'asc' }, take: 100 },
+        alerts: { orderBy: { createdAt: 'desc' }, take: 50 },
+        messages: { orderBy: { createdAt: 'asc' }, take: 50 },
       },
     })
     if (!session) throw new NotFoundException('Session not found')
@@ -144,8 +163,110 @@ export class SessionsService {
       include: {
         walker: { select: { id: true, fullName: true } },
         shadow: { select: { id: true, fullName: true } },
+        alerts: { orderBy: { createdAt: 'desc' }, take: 5 },
+        trustScore: true,
       },
       orderBy: { createdAt: 'desc' },
     })
+  }
+
+  async getEmergencyContacts(userId: string) {
+    return this.prisma.emergencyContact.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    })
+  }
+
+  async saveEmergencyContacts(
+    userId: string,
+    contacts: { id?: string; name: string; phone: string; email?: string }[],
+  ) {
+    const clean = contacts
+      .map((contact) => ({
+        name: contact.name.trim(),
+        phone: contact.phone.trim(),
+        email: contact.email?.trim() || null,
+      }))
+      .filter((contact) => contact.name && contact.phone)
+      .slice(0, 3)
+
+    await this.prisma.emergencyContact.deleteMany({ where: { userId } })
+    if (clean.length) {
+      await this.prisma.emergencyContact.createMany({
+        data: clean.map((contact) => ({ ...contact, userId })),
+      })
+    }
+    return this.getEmergencyContacts(userId)
+  }
+
+  async getAdminUsers(userId: string) {
+    await this.requireAdmin(userId)
+    return this.prisma.user.findMany({
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        verified: true,
+        trustScore: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+  }
+
+  async verifyUser(adminId: string, userId: string, verified: boolean) {
+    await this.requireAdmin(adminId)
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { verified },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        verified: true,
+        trustScore: true,
+      },
+    })
+  }
+
+  async recordAlert(data: {
+    sessionId: string
+    type: string
+    message: string
+    priority?: string
+    latitude?: number
+    longitude?: number
+    dispatchNote?: string
+  }) {
+    return this.prisma.sessionAlert.create({
+      data: {
+        sessionId: data.sessionId,
+        type: data.type,
+        message: data.message,
+        priority: data.priority ?? 'MEDIUM',
+        latitude: data.latitude,
+        longitude: data.longitude,
+        dispatchNote: data.dispatchNote,
+      },
+    })
+  }
+
+  async recordMessage(sessionId: string, senderId: string, message: string) {
+    const session = await this.prisma.session.findUnique({ where: { id: sessionId } })
+    if (!session) throw new NotFoundException('Session not found')
+    if (session.walkerId !== senderId && session.shadowId !== senderId) {
+      throw new ForbiddenException('Not part of this session')
+    }
+    return this.prisma.sessionMessage.create({
+      data: { sessionId, senderId, message: message.slice(0, 240) },
+    })
+  }
+
+  private async requireAdmin(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } })
+    if (!user || user.role !== 'ADMIN') throw new ForbiddenException('Admin access required')
+    return user
   }
 }

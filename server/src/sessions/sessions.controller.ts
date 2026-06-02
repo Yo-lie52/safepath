@@ -19,10 +19,42 @@ export class SessionsController {
     return this.sessions.getPendingSessions()
   }
 
+  @Get('active')
+  getActive(@Request() req) {
+    return this.sessions.getActiveSession(req.user.id)
+  }
+
   // Get user's own sessions
   @Get('mine')
   getMine(@Request() req) {
     return this.sessions.getUserSessions(req.user.id)
+  }
+
+  @Get('contacts/emergency')
+  getContacts(@Request() req) {
+    return this.sessions.getEmergencyContacts(req.user.id)
+  }
+
+  @Post('contacts/emergency')
+  saveContacts(
+    @Request() req,
+    @Body() body: { contacts: { id?: string; name: string; phone: string; email?: string }[] },
+  ) {
+    return this.sessions.saveEmergencyContacts(req.user.id, body.contacts ?? [])
+  }
+
+  @Get('admin/users')
+  getAdminUsers(@Request() req) {
+    return this.sessions.getAdminUsers(req.user.id)
+  }
+
+  @Patch('admin/users/:id/verify')
+  verifyUser(
+    @Param('id') id: string,
+    @Request() req,
+    @Body() body: { verified: boolean },
+  ) {
+    return this.sessions.verifyUser(req.user.id, id, Boolean(body.verified))
   }
 
   // Get single session

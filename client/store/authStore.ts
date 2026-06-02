@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import Cookies from 'js-cookie'
+import { isAxiosError } from 'axios'
 import api from '@/lib/api'
 
 interface User {
@@ -26,6 +27,13 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>
   logout: () => void
   clearError: () => void
+}
+
+const errorMessage = (err: unknown, fallback: string) => {
+  if (isAxiosError<{ message?: string }>(err)) {
+    return err.response?.data?.message ?? fallback
+  }
+  return fallback
 }
 
 // Cookie-based storage so middleware can read it
@@ -56,9 +64,9 @@ export const useAuthStore = create<AuthState>()(
           const res = await api.post('/auth/register', data)
           localStorage.setItem('token', res.data.token)
           set({ user: res.data.user, token: res.data.token, isLoading: false })
-        } catch (err: any) {
+        } catch (err: unknown) {
           set({
-            error: err.response?.data?.message || 'Registration failed',
+            error: errorMessage(err, 'Registration failed'),
             isLoading: false,
           })
         }
@@ -70,9 +78,9 @@ export const useAuthStore = create<AuthState>()(
           const res = await api.post('/auth/login', { email, password })
           localStorage.setItem('token', res.data.token)
           set({ user: res.data.user, token: res.data.token, isLoading: false })
-        } catch (err: any) {
+        } catch (err: unknown) {
           set({
-            error: err.response?.data?.message || 'Login failed',
+            error: errorMessage(err, 'Login failed'),
             isLoading: false,
           })
         }
