@@ -78,7 +78,7 @@ const pinIcon = (color: string, label: string) => L.divIcon({
         border-radius:8px;
         display:flex;align-items:center;justify-content:center;
         box-shadow:0 3px 10px rgba(0,0,0,0.35);
-        color:#071018;
+        color:#273449;
         font-size:11px;
         font-weight:800;
         letter-spacing:0;
@@ -232,7 +232,7 @@ export default function RouteMap({
     if (startMarkerRef.current) {
       startMarkerRef.current.setLatLng(ll)
     } else {
-      startMarkerRef.current = L.marker(ll, { icon: pinIcon('#67e8f9', 'S') })
+      startMarkerRef.current = L.marker(ll, { icon: pinIcon('#6ee7b7', 'S') })
         .addTo(mapRef.current)
         .bindPopup(`<b>Start</b><br/>${start.name}`)
         .openPopup()
@@ -252,7 +252,7 @@ export default function RouteMap({
     if (destMarkerRef.current) {
       destMarkerRef.current.setLatLng(ll)
     } else {
-      destMarkerRef.current = L.marker(ll, { icon: pinIcon('#f97316', 'D') })
+      destMarkerRef.current = L.marker(ll, { icon: pinIcon('#fb7185', 'D') })
         .addTo(mapRef.current)
         .bindPopup(`<b>Destination</b><br/>${destination.name}`)
         .openPopup()
@@ -304,7 +304,7 @@ export default function RouteMap({
       routeLineRef.current.setLatLngs(points)
     } else {
       routeLineRef.current = L.polyline(points, {
-        color: '#06b6d4',
+        color: '#10b981',
         weight: 4,
         dashArray: '10 8',
         opacity: 0.85,
@@ -357,7 +357,7 @@ export default function RouteMap({
 
     if (plannedPoints.length > 1) {
       L.polyline(plannedPoints, {
-        color: '#06b6d4',
+        color: '#10b981',
         weight: 4,
         dashArray: '10 8',
         opacity: 0.8,
@@ -366,10 +366,10 @@ export default function RouteMap({
     }
 
     L.marker([plannedRoute.startLat!, plannedRoute.startLng!], {
-      icon: pinIcon('#67e8f9', 'S'),
+      icon: pinIcon('#6ee7b7', 'S'),
     }).addTo(mapRef.current).bindPopup(`Start: ${plannedRoute.start}`)
     L.marker([plannedRoute.endLat!, plannedRoute.endLng!], {
-      icon: pinIcon('#f97316', 'D'),
+      icon: pinIcon('#fb7185', 'D'),
     }).addTo(mapRef.current).bindPopup(`End: ${plannedRoute.end}`)
   }, [plannedRoute])
 
@@ -415,12 +415,12 @@ export default function RouteMap({
       {/* Live tracking status bar */}
       {trackingMode && liveLocation && (
         <div className="absolute bottom-4 left-4 right-4 z-[1000]">
-          <div className="bg-slate-950/90 backdrop-blur-md rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 border border-slate-700/60">
+          <div className="bg-[color:rgb(31_41_55/0.90)] backdrop-blur-md rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 border border-[color:rgb(55_65_81/0.60)]">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 bg-cyan-300 rounded-full animate-pulse" />
-              <span className="text-white text-sm font-medium">Live tracking</span>
+              <div className="w-2 h-2 bg-[var(--primary)] rounded-full animate-pulse" />
+              <span className="text-[var(--text)] text-sm font-medium">Live tracking</span>
             </div>
-            <span className="text-gray-400 text-xs font-mono">
+            <span className="text-[var(--muted)] text-xs font-mono">
               {new Date(liveLocation.timestamp).toLocaleTimeString()}
             </span>
           </div>
@@ -430,10 +430,10 @@ export default function RouteMap({
       {/* Waiting for walker */}
       {trackingMode && !liveLocation && (
         <div className="absolute inset-0 flex items-center justify-center z-[500] pointer-events-none">
-          <div className="bg-slate-950/90 backdrop-blur-md rounded-md px-8 py-6 text-center border border-slate-700/60">
-            <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-cyan-300/40 bg-cyan-300/10" />
-            <p className="text-white text-sm font-medium">Waiting for Walker</p>
-            <p className="text-gray-400 text-xs mt-1">Location appears when journey starts</p>
+          <div className="bg-[color:rgb(31_41_55/0.90)] backdrop-blur-md rounded-md px-8 py-6 text-center border border-[color:rgb(55_65_81/0.60)]">
+            <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-[color:rgb(110_231_183/0.40)] bg-[color:rgb(110_231_183/0.10)]" />
+            <p className="text-[var(--text)] text-sm font-medium">Waiting for Walker</p>
+            <p className="text-[var(--muted)] text-xs mt-1">Location appears when journey starts</p>
           </div>
         </div>
       )}

@@ -2,21 +2,40 @@
 
 
 :root {
-  --background: #080b10;
-  --foreground: #f5f7fb;
+  --background: #111827;
+  --surface: #1f2937;
+  --surface-soft: #273449;
+  --primary: #6ee7b7;
+  --primary-strong: #10b981;
+  --accent: #fb7185;
+  --warning: #fbbf24;
+  --danger: #ef4444;
+  --text: #f9fafb;
+  --muted: #9ca3af;
+  --border: #374151;
+  --foreground: var(--text);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-accent: var(--accent);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #080b10;
-    --foreground: #f5f7fb;
+    --background: #111827;
+    --foreground: var(--text);
   }
 }
 
@@ -38,25 +57,25 @@ button:disabled {
 }
 
 .leaflet-control-attribution {
-  background: rgba(8, 11, 16, 0.75) !important;
-  color: #aab3c2 !important;
+  background: color-mix(in srgb, var(--surface) 82%, transparent) !important;
+  color: var(--muted) !important;
   border-radius: 6px 0 0 0 !important;
 }
 
 .leaflet-control-attribution a {
-  color: #67e8f9 !important;
+  color: var(--primary) !important;
 }
 
 .leaflet-control-zoom a {
-  background: rgba(10, 15, 23, 0.92) !important;
-  color: #f8fafc !important;
-  border-color: rgba(148, 163, 184, 0.24) !important;
+  background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+  color: var(--text) !important;
+  border-color: color-mix(in srgb, var(--border) 70%, transparent) !important;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #111827 !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35) !important;
 }

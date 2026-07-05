@@ -332,7 +332,7 @@ export default function WalkerDashboard() {
   const hasOpenSession = isPending || isActive || visibleSession?.status === 'FLAGGED'
 
   return (
-    <div className="h-screen flex flex-col bg-[#080b10] overflow-hidden text-slate-50">
+    <div className="h-screen flex flex-col bg-[var(--background)] overflow-hidden text-[var(--text)]">
 
       {/* Map — always fullscreen */}
       <div className="flex-1 relative">
@@ -348,14 +348,14 @@ export default function WalkerDashboard() {
 
         {/* Top right — user badge */}
         <div className="absolute top-4 left-4 right-4 z-[1000] flex flex-wrap items-start justify-between gap-3 pointer-events-none">
-          <div className="bg-slate-950/90 backdrop-blur-md rounded-md px-[clamp(0.75rem,2vw,1rem)] py-3 border border-slate-700/60 shadow-2xl pointer-events-auto">
+          <div className="bg-[color:rgb(31_41_55/0.90)] backdrop-blur-md rounded-md px-[clamp(0.75rem,2vw,1rem)] py-3 border border-[color:rgb(55_65_81/0.60)] shadow-2xl pointer-events-auto">
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-md border border-cyan-300/30 bg-cyan-300/10 flex items-center justify-center text-[10px] font-semibold text-cyan-200">
+              <div className="h-8 w-8 rounded-md border border-[color:rgb(110_231_183/0.30)] bg-[color:rgb(110_231_183/0.10)] flex items-center justify-center text-[10px] font-semibold text-[var(--primary)]">
                 SP
               </div>
               <div>
-                <p className="text-xs font-semibold tracking-[0.16em] uppercase text-slate-400">Walker</p>
-                <p className="text-white text-sm font-semibold leading-tight">{user.fullName}</p>
+                <p className="text-xs font-semibold tracking-[0.16em] uppercase text-[var(--muted)]">Walker</p>
+                <p className="text-[var(--text)] text-sm font-semibold leading-tight">{user.fullName}</p>
               </div>
             </div>
           </div>
@@ -364,24 +364,24 @@ export default function WalkerDashboard() {
               <button
                 onClick={handleEndSession}
                 disabled={endSession.isPending}
-                className="bg-red-500/15 backdrop-blur-md border border-red-400/35 text-red-200 hover:bg-red-500/25 hover:text-white disabled:bg-slate-900 disabled:text-slate-500 text-xs font-semibold px-3 py-3 rounded-md transition-colors"
+                className="bg-[color:rgb(239_68_68/0.15)] backdrop-blur-md border border-[color:rgb(239_68_68/0.35)] text-[color:rgb(254_202_202)] hover:bg-[color:rgb(239_68_68/0.25)] hover:text-[var(--text)] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] text-xs font-semibold px-3 py-3 rounded-md transition-colors"
               >
                 {endSession.isPending ? 'Ending...' : isPending ? 'Cancel session' : 'End journey'}
               </button>
             )}
-            <div className="bg-slate-950/90 backdrop-blur-md rounded-md px-3 py-2 border border-slate-700/60">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-slate-500">Trust</p>
-              <p className="text-cyan-200 text-sm font-semibold">{user.trustScore}/10</p>
+            <div className="bg-[color:rgb(31_41_55/0.90)] backdrop-blur-md rounded-md px-3 py-2 border border-[color:rgb(55_65_81/0.60)]">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">Trust</p>
+              <p className="text-[var(--primary)] text-sm font-semibold">{user.trustScore}/10</p>
             </div>
             <button
               onClick={logout}
-              className="bg-slate-950/90 backdrop-blur-md border border-slate-700/60 text-slate-300 hover:text-white hover:border-slate-500 text-xs font-semibold px-3 py-3 rounded-md transition-colors"
+              className="bg-[color:rgb(31_41_55/0.90)] backdrop-blur-md border border-[color:rgb(55_65_81/0.60)] text-[color:rgb(249_250_251/0.78)] hover:text-[var(--text)] hover:border-[var(--muted)] text-xs font-semibold px-3 py-3 rounded-md transition-colors"
             >
               Sign out
             </button>
             <button
               onClick={() => setContactsOpen(true)}
-              className="bg-slate-950/90 backdrop-blur-md border border-slate-700/60 text-slate-300 hover:text-white hover:border-slate-500 text-xs font-semibold px-3 py-3 rounded-md transition-colors"
+              className="bg-[color:rgb(31_41_55/0.90)] backdrop-blur-md border border-[color:rgb(55_65_81/0.60)] text-[color:rgb(249_250_251/0.78)] hover:text-[var(--text)] hover:border-[var(--muted)] text-xs font-semibold px-3 py-3 rounded-md transition-colors"
             >
               Contacts
             </button>
@@ -392,11 +392,11 @@ export default function WalkerDashboard() {
         {alerts.length > 0 && (
           <div className="absolute top-[clamp(5.5rem,14vh,7rem)] left-4 right-4 z-[1000] mx-auto max-w-2xl space-y-2">
             {alerts.map((alert, i) => (
-              <div key={i} className="bg-red-950/92 backdrop-blur-md rounded-md p-4 flex items-start gap-3 shadow-2xl border border-red-400/30">
-                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-red-300 shrink-0" />
+              <div key={i} className="bg-[color:rgb(239_68_68/0.18)] backdrop-blur-md rounded-md p-4 flex items-start gap-3 shadow-2xl border border-[color:rgb(239_68_68/0.30)]">
+                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-[var(--danger)] shrink-0" />
                 <div>
-                  <p className="text-white font-semibold text-sm">{alert.type.replace('_', ' ')}</p>
-                  <p className="text-red-100/80 text-xs mt-0.5">{alert.message}</p>
+                  <p className="text-[var(--text)] font-semibold text-sm">{alert.type.replace('_', ' ')}</p>
+                  <p className="text-[color:rgb(254_226_226/0.80)] text-xs mt-0.5">{alert.message}</p>
                 </div>
               </div>
             ))}
@@ -405,16 +405,16 @@ export default function WalkerDashboard() {
 
         {/* Privacy mask overlay */}
         {masked && (
-          <div className="absolute inset-0 z-[2000] flex items-end justify-center pb-8 bg-slate-950/70 backdrop-blur-sm">
-            <div className="bg-slate-950 rounded-md p-8 text-center mx-6 shadow-2xl border border-slate-700/70 w-full max-w-sm">
-              <div className="w-16 h-1 bg-cyan-300 mx-auto mb-6 rounded-full" />
-              <p className="text-white font-bold text-lg">Almost home</p>
-              <p className="text-slate-400 text-sm mt-2 leading-relaxed">
+          <div className="absolute inset-0 z-[2000] flex items-end justify-center pb-8 bg-[color:rgb(31_41_55/0.70)] backdrop-blur-sm">
+            <div className="bg-[var(--surface)] rounded-md p-8 text-center mx-6 shadow-2xl border border-[color:rgb(55_65_81/0.70)] w-full max-w-sm">
+              <div className="w-16 h-1 bg-[var(--primary)] mx-auto mb-6 rounded-full" />
+              <p className="text-[var(--text)] font-bold text-lg">Almost home</p>
+              <p className="text-[var(--muted)] text-sm mt-2 leading-relaxed">
                 Tracking stopped 100m before your destination to protect your privacy.
               </p>
               <button
                 onClick={handleEndSession}
-                className="mt-6 w-full bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-semibold rounded-md py-3.5 text-sm transition-colors"
+                className="mt-6 w-full bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-[var(--background)] font-semibold rounded-md py-3.5 text-sm transition-colors"
               >
                 End journey
               </button>
@@ -423,17 +423,17 @@ export default function WalkerDashboard() {
         )}
 
         {completedSession?.shadow && !masked && (
-          <div className="absolute inset-0 z-[2000] flex items-end justify-center pb-8 bg-slate-950/70 backdrop-blur-sm">
-            <div className="bg-slate-950 rounded-md p-6 mx-6 shadow-2xl border border-slate-700/70 w-full max-w-sm">
-              <p className="text-white font-bold text-lg">Rate your Shadow</p>
-              <p className="text-slate-400 text-sm mt-1">
+          <div className="absolute inset-0 z-[2000] flex items-end justify-center pb-8 bg-[color:rgb(31_41_55/0.70)] backdrop-blur-sm">
+            <div className="bg-[var(--surface)] rounded-md p-6 mx-6 shadow-2xl border border-[color:rgb(55_65_81/0.70)] w-full max-w-sm">
+              <p className="text-[var(--text)] font-bold text-lg">Rate your Shadow</p>
+              <p className="text-[var(--muted)] text-sm mt-1">
                 How safe did {completedSession.shadow.fullName} make this journey feel?
               </p>
 
               <div className="mt-5">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-slate-400 text-xs">Trust score</span>
-                  <span className="text-cyan-200 text-sm font-semibold">{ratingScore}/10</span>
+                  <span className="text-[var(--muted)] text-xs">Trust score</span>
+                  <span className="text-[var(--primary)] text-sm font-semibold">{ratingScore}/10</span>
                 </div>
                 <input
                   type="range"
@@ -441,7 +441,7 @@ export default function WalkerDashboard() {
                   max="10"
                   value={ratingScore}
                   onChange={(e) => setRatingScore(Number(e.target.value))}
-                  className="w-full accent-cyan-300"
+                  className="w-full accent-[var(--primary-strong)]"
                 />
               </div>
 
@@ -449,13 +449,13 @@ export default function WalkerDashboard() {
                 value={ratingFeedback}
                 onChange={(e) => setRatingFeedback(e.target.value)}
                 placeholder="Optional feedback"
-                className="mt-4 w-full h-24 bg-slate-900 border border-slate-700 rounded-md px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-300 resize-none"
+                className="mt-4 w-full h-24 bg-[var(--surface-soft)] border border-[var(--border)] rounded-md px-4 py-3 text-sm text-[var(--text)] placeholder-[var(--muted)] focus:outline-none focus:border-[var(--primary)] resize-none"
               />
 
               <button
                 onClick={handleRateShadow}
                 disabled={rateShadow.isPending}
-                className="mt-4 w-full bg-cyan-300 hover:bg-cyan-200 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-semibold rounded-md py-3.5 text-sm transition-colors"
+                className="mt-4 w-full bg-[var(--primary)] hover:bg-[var(--primary-strong)] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] text-[var(--background)] font-semibold rounded-md py-3.5 text-sm transition-colors"
               >
                 {rateShadow.isPending ? 'Saving rating...' : 'Submit rating'}
               </button>
@@ -464,14 +464,14 @@ export default function WalkerDashboard() {
         )}
 
         {contactsOpen && (
-          <div className="absolute inset-0 z-[2100] flex items-end justify-center bg-slate-950/70 backdrop-blur-sm p-5">
-            <div className="w-full max-w-lg rounded-md border border-slate-700 bg-slate-950 p-5 shadow-2xl">
+          <div className="absolute inset-0 z-[2100] flex items-end justify-center bg-[color:rgb(31_41_55/0.70)] backdrop-blur-sm p-5">
+            <div className="w-full max-w-lg rounded-md border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-lg font-semibold text-white">Emergency contacts</p>
-                  <p className="text-xs text-slate-500 mt-1">Saved contacts are listed for SOS escalation.</p>
+                  <p className="text-lg font-semibold text-[var(--text)]">Emergency contacts</p>
+                  <p className="text-xs text-[var(--muted)] mt-1">Saved contacts are listed for SOS escalation.</p>
                 </div>
-                <button onClick={() => setContactsOpen(false)} className="text-xs text-slate-400 hover:text-white">
+                <button onClick={() => setContactsOpen(false)} className="text-xs text-[var(--muted)] hover:text-[var(--text)]">
                   Close
                 </button>
               </div>
@@ -482,19 +482,19 @@ export default function WalkerDashboard() {
                       value={contact.name}
                       onChange={(event) => setContactDrafts((items) => items.map((item, i) => i === index ? { ...item, name: event.target.value } : item))}
                       placeholder="Name"
-                      className="rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-cyan-300"
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--primary)]"
                     />
                     <input
                       value={contact.phone}
                       onChange={(event) => setContactDrafts((items) => items.map((item, i) => i === index ? { ...item, phone: event.target.value } : item))}
                       placeholder="Phone"
-                      className="rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-cyan-300"
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--primary)]"
                     />
                     <input
                       value={contact.email ?? ''}
                       onChange={(event) => setContactDrafts((items) => items.map((item, i) => i === index ? { ...item, email: event.target.value } : item))}
                       placeholder="Email"
-                      className="rounded-md border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-cyan-300"
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--primary)]"
                     />
                   </div>
                 ))}
@@ -502,14 +502,14 @@ export default function WalkerDashboard() {
               <div className="mt-4 flex gap-2">
                 <button
                   onClick={() => setContactDrafts((items) => [...items, { name: '', phone: '', email: '' }].slice(0, 3))}
-                  className="rounded-md border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300"
+                  className="rounded-md border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[color:rgb(249_250_251/0.78)]"
                 >
                   Add contact
                 </button>
                 <button
                   onClick={handleSaveContacts}
                   disabled={saveEmergencyContacts.isPending}
-                  className="rounded-md bg-cyan-300 px-3 py-2 text-xs font-semibold text-slate-950 disabled:bg-slate-700 disabled:text-slate-400"
+                  className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--background)] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)]"
                 >
                   Save contacts
                 </button>
@@ -520,13 +520,13 @@ export default function WalkerDashboard() {
       </div>
 
       {/* Bottom action panel */}
-      <div className="bg-slate-950 border-t border-slate-800/90 px-[clamp(1rem,3vw,1.5rem)] py-[clamp(0.75rem,2vw,1rem)] safe-area-bottom">
+      <div className="bg-[var(--surface)] border-t border-[color:rgb(55_65_81/0.90)] px-[clamp(1rem,3vw,1.5rem)] py-[clamp(0.75rem,2vw,1rem)] safe-area-bottom">
 
         {/* Planning mode */}
         {!sessionId && !masked && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-slate-400 text-xs">
+              <p className="text-[var(--muted)] text-xs">
                 {!route.start && !route.destination
                   ? 'Search your start and destination above'
                   : !route.start
@@ -536,17 +536,17 @@ export default function WalkerDashboard() {
                   : 'Route ready — request a Shadow'}
               </p>
               {route.start && route.destination && (
-                <span className="text-cyan-200 text-xs font-semibold">Ready</span>
+                <span className="text-[var(--primary)] text-xs font-semibold">Ready</span>
               )}
             </div>
             <button
               onClick={handleCreateSession}
               disabled={createSession.isPending || !route.start || !route.destination}
-              className="w-full bg-cyan-300 hover:bg-cyan-200 active:scale-[0.99] disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-semibold rounded-md py-4 text-sm transition-all"
+              className="w-full bg-[var(--primary)] hover:bg-[var(--primary-strong)] active:scale-[0.99] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] text-[var(--background)] font-semibold rounded-md py-4 text-sm transition-all"
             >
               {createSession.isPending ? (
                 <span className="flex items-center justify-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-[color:rgb(249_250_251/0.30)] border-t-[var(--text)] rounded-full animate-spin" />
                   Finding a Shadow...
                 </span>
               ) : (
@@ -559,19 +559,19 @@ export default function WalkerDashboard() {
         {/* Pending */}
         {isPending && (
           <div className="flex items-center gap-4">
-            <div className="w-11 h-11 rounded-md bg-amber-300/10 border border-amber-300/20 flex items-center justify-center shrink-0">
-              <div className="h-2.5 w-2.5 rounded-full bg-amber-300 animate-pulse" />
+            <div className="w-11 h-11 rounded-md bg-[color:rgb(251_191_36/0.10)] border border-[color:rgb(251_191_36/0.20)] flex items-center justify-center shrink-0">
+              <div className="h-2.5 w-2.5 rounded-full bg-[var(--warning)] animate-pulse" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-white text-sm font-semibold">Waiting for a Shadow</p>
-              <p className="text-slate-400 text-xs truncate mt-0.5">
+              <p className="text-[var(--text)] text-sm font-semibold">Waiting for a Shadow</p>
+              <p className="text-[var(--muted)] text-xs truncate mt-0.5">
                 {visibleSession.plannedRoute?.start} → {visibleSession.plannedRoute?.end}
               </p>
             </div>
             <button
               onClick={handleEndSession}
               disabled={endSession.isPending}
-              className="shrink-0 bg-red-500/10 border border-red-500/20 text-red-300 hover:text-red-200 text-xs font-semibold px-3 py-2 rounded-md transition-colors"
+              className="shrink-0 bg-[color:rgb(239_68_68/0.10)] border border-[color:rgb(239_68_68/0.20)] text-[color:rgb(248_113_113)] hover:text-[color:rgb(254_202_202)] text-xs font-semibold px-3 py-2 rounded-md transition-colors"
             >
               {endSession.isPending ? 'Cancelling...' : 'Cancel'}
             </button>
@@ -583,14 +583,14 @@ export default function WalkerDashboard() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-md bg-cyan-300/10 border border-cyan-300/20 flex items-center justify-center shrink-0">
-                  <div className="h-2.5 w-2.5 rounded-full bg-cyan-300 animate-pulse" />
+                <div className="w-11 h-11 rounded-md bg-[color:rgb(110_231_183/0.10)] border border-[color:rgb(110_231_183/0.20)] flex items-center justify-center shrink-0">
+                  <div className="h-2.5 w-2.5 rounded-full bg-[var(--primary)] animate-pulse" />
                 </div>
                 <div>
-                  <p className="text-white text-sm font-semibold">
+                  <p className="text-[var(--text)] text-sm font-semibold">
                     {visibleSession.shadow?.fullName ?? 'Shadow'} is watching
                   </p>
-                  <p className="text-gray-400 text-xs mt-0.5">
+                  <p className="text-[var(--muted)] text-xs mt-0.5">
                     {gpsError
                       ? 'Using selected start point until GPS connects'
                       : liveLocation
@@ -604,32 +604,32 @@ export default function WalkerDashboard() {
                 </div>
               </div>
               {shadowActive && (
-                <div className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-pulse" />
+                <div className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] animate-pulse" />
               )}
             </div>
             {gpsError && (
-              <div className="bg-amber-500/10 border border-amber-500/20 rounded-md px-3 py-2">
-                <p className="text-amber-200 text-xs">GPS issue: {gpsError}</p>
+              <div className="bg-[color:rgb(251_191_36/0.10)] border border-[color:rgb(251_191_36/0.20)] rounded-md px-3 py-2">
+                <p className="text-[var(--warning)] text-xs">GPS issue: {gpsError}</p>
               </div>
             )}
             {messages && messages.length > 0 && (
-              <div className="rounded-md border border-slate-800 bg-slate-900/70 px-3 py-2">
-                <p className="text-xs text-slate-500 mb-1">Shadow messages</p>
-                <p className="text-sm text-white">{messages.at(-1)?.message}</p>
+              <div className="rounded-md border border-[var(--border)] bg-[color:rgb(39_52_73/0.70)] px-3 py-2">
+                <p className="text-xs text-[var(--muted)] mb-1">Shadow messages</p>
+                <p className="text-sm text-[var(--text)]">{messages.at(-1)?.message}</p>
               </div>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
               <button
                 onClick={handleSos}
                 disabled={sosSent}
-                className="w-full bg-red-500 hover:bg-red-400 active:scale-[0.99] disabled:bg-red-950 disabled:text-red-300 border border-red-300/35 text-white font-semibold rounded-md py-3.5 text-sm transition-all"
+                className="w-full bg-[var(--danger)] hover:bg-[var(--accent)] active:scale-[0.99] disabled:bg-[color:rgb(239_68_68/0.18)] disabled:text-[color:rgb(248_113_113)] border border-[color:rgb(239_68_68/0.35)] text-[var(--text)] font-semibold rounded-md py-3.5 text-sm transition-all"
               >
                 {sosSent ? 'SOS sent' : 'Trigger SOS'}
               </button>
               <button
                 onClick={handleEndSession}
                 disabled={endSession.isPending}
-                className="w-full bg-red-500/10 hover:bg-red-500/20 active:scale-[0.99] border border-red-500/25 text-red-300 font-semibold rounded-md py-3.5 text-sm transition-all"
+                className="w-full bg-[color:rgb(239_68_68/0.10)] hover:bg-[color:rgb(239_68_68/0.20)] active:scale-[0.99] border border-[color:rgb(239_68_68/0.25)] text-[color:rgb(248_113_113)] font-semibold rounded-md py-3.5 text-sm transition-all"
               >
                 {endSession.isPending ? 'Ending journey...' : 'End journey'}
               </button>
@@ -638,10 +638,10 @@ export default function WalkerDashboard() {
         )}
 
         {!sessionId && !masked && sessionHistory.length > 0 && (
-          <div className="mt-3 max-h-28 overflow-auto rounded-md border border-slate-800 bg-slate-900/60 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-slate-500">Recent journeys</p>
+          <div className="mt-3 max-h-28 overflow-auto rounded-md border border-[var(--border)] bg-[color:rgb(39_52_73/0.60)] px-3 py-2">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">Recent journeys</p>
             {sessionHistory.slice(0, 3).map((session) => (
-              <p key={session.id} className="mt-1 truncate text-xs text-slate-300">
+              <p key={session.id} className="mt-1 truncate text-xs text-[color:rgb(249_250_251/0.78)]">
                 {session.plannedRoute?.start} → {session.plannedRoute?.end} · {session.status}
               </p>
             ))}

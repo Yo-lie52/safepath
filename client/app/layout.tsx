@@ -14,7 +14,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="bg-gray-950 font-sans text-white antialiased">
+      <body className="bg-[var(--background)] font-sans text-[var(--text)] antialiased">
         <Providers>
           {children}
         </Providers>

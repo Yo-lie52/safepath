@@ -58,7 +58,7 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
         className: '',
         html: `<div style="
           width: 16px; height: 16px;
-          background: #67e8f9;
+          background: #6ee7b7;
           border: 3px solid white;
           border-radius: 50%;
           box-shadow: 0 0 0 3px rgba(103,232,249,0.25);
@@ -75,7 +75,7 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
       polylineRef.current.setLatLngs(points)
     } else if (points.length > 1) {
       polylineRef.current = L.polyline(points, {
-        color: '#06b6d4',
+        color: '#10b981',
         weight: 3,
         opacity: 0.7,
       }).addTo(mapRef.current)
@@ -89,20 +89,20 @@ export default function LiveMap({ liveLocation, locationHistory }: Props) {
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
       {!liveLocation ? (
-        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-950">
+        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-[var(--surface)]">
           <div className="text-center">
-            <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-cyan-300/40 bg-cyan-300/10 animate-pulse" />
-            <p className="text-slate-400 text-sm">Waiting for Walker location...</p>
+            <div className="mx-auto mb-4 h-9 w-9 rounded-full border border-[color:rgb(110_231_183/0.40)] bg-[color:rgb(110_231_183/0.10)] animate-pulse" />
+            <p className="text-[var(--muted)] text-sm">Waiting for Walker location...</p>
           </div>
         </div>
       ) : (
-        <div className="absolute bottom-4 left-4 right-4 z-[500] rounded-md border border-slate-700/60 bg-slate-950/90 px-4 py-3 backdrop-blur">
+        <div className="absolute bottom-4 left-4 right-4 z-[500] rounded-md border border-[color:rgb(55_65_81/0.60)] bg-[color:rgb(31_41_55/0.90)] px-4 py-3 backdrop-blur">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-cyan-300 animate-pulse" />
-              <span className="text-sm font-semibold text-white">Live map shadow view</span>
+              <span className="h-2 w-2 rounded-full bg-[var(--primary)] animate-pulse" />
+              <span className="text-sm font-semibold text-[var(--text)]">Live map shadow view</span>
             </div>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[var(--muted)]">
               {new Date(liveLocation.timestamp).toLocaleTimeString()}
               {liveLocation.accuracy ? ` - ${Math.round(liveLocation.accuracy)}m GPS` : ''}
             </span>
